@@ -1,6 +1,6 @@
 import { createInertiaApp } from '@inertiajs/vue3';
 
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+const appName = import.meta.env.VITE_APP_NAME || 'Branch';
 
 void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
@@ -14,6 +14,6 @@ void createInertiaApp({
         });
     },
     progress: {
-        color: '#4B5563',
+        color: '#ff4f00',
     },
 });

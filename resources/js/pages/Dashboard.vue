@@ -1,0 +1,861 @@
+<script setup lang="ts">
+import {
+    computed,
+    ref,
+    onMounted,
+    onBeforeUnmount,
+    watch,
+    nextTick,
+} from 'vue';
+import { Head } from '@inertiajs/vue3';
+import {
+    LayoutDashboard,
+    BookMarked,
+    GitPullRequest,
+    CircleDot,
+    CirclePlay,
+    Star,
+    Building2,
+    Plus,
+    ChevronDown,
+    ChevronRight,
+    Menu,
+    PanelLeft,
+    Keyboard,
+    Settings,
+    ShieldCheck,
+    Search,
+    Command,
+    Bell,
+    RefreshCw,
+    ArrowRight,
+    Terminal,
+    ArrowUpRight,
+    Check,
+} from '@lucide/vue';
+import {
+    profile,
+    refresh,
+    verify,
+    preference,
+    accounts,
+    repos,
+    nameOf,
+    tasks,
+    matches,
+    gh,
+    busy,
+    queueBusy,
+    failure,
+    toast,
+    byName,
+} from '../branch';
+import type { Task } from '../branch';
+import HeatMap from '../components/HeatMap.vue';
+import Avatar from '../components/Avatar.vue';
+import RepoList from '../components/RepoList.vue';
+import TaskList from '../components/TaskList.vue';
+import TaskDetail from '../components/TaskDetail.vue';
+import DialogBox from '../components/DialogBox.vue';
+import CreateDialog from '../components/CreateDialog.vue';
+import Repository from '../components/Repository.vue';
+
+const nav = [
+    ['home', 'Visão geral', LayoutDashboard],
+    ['repos', 'Repositórios', BookMarked],
+    ['prs', 'Pull requests', GitPullRequest],
+    ['issues', 'Issues', CircleDot],
+    ['runs', 'Actions', CirclePlay],
+] as const;
+const titles: Record<string, string> = {
+    ...Object.fromEntries(nav.map(([id, t]) => [id, t])),
+    orgs: 'Organizações',
+    favorites: 'Favoritos',
+};
+const hash = ref(location.hash),
+    view = computed(() => hash.value.slice(1).split('/')[0] || 'home'),
+    name = computed(() =>
+        view.value === 'repo'
+            ? hash.value.slice(1).split('/').slice(1, 3).join('/')
+            : '',
+    );
+const repoTab = computed(() => hash.value.split('/')[3] || 'code');
+const title = computed(() => name.value || titles[view.value] || 'Visão geral');
+const owner = ref(''),
+    menu = ref(''),
+    dialog = ref(''),
+    item = ref<Task>(),
+    newKind = ref<'pr' | 'issue' | 'repo'>(),
+    version = ref(0),
+    query = ref(''),
+    filter = ref(''),
+    alpha = ref(false),
+    keyword = ref(''),
+    highlight = ref(0);
+const mobile = ref(false),
+    collapsed = ref(false);
+const favoriteRepos = computed(() =>
+    repos.value.filter((r) => profile.value?.favorites.includes(r.id)),
+);
+const scoped = computed(() =>
+    repos.value.filter(
+        (r) =>
+            (!owner.value || owner.value === r.owner.login) &&
+            (view.value !== 'favorites' || favoriteRepos.value.includes(r)),
+    ),
+);
+const prs = computed(() =>
+    tasks.value.filter(
+        (t) =>
+            t.kind === 'pr' &&
+            (!owner.value || t.repo.startsWith(owner.value + '/')),
+    ),
+);
+const issues = computed(() =>
+    tasks.value.filter(
+        (t) =>
+            t.kind === 'issue' &&
+            (!owner.value || t.repo.startsWith(owner.value + '/')),
+    ),
+);
+const alerts = computed(() =>
+    tasks.value.filter(
+        (t) =>
+            t.groups.includes('review') ||
+            t.groups.includes('assigned') ||
+            t.ci === 'FAILURE',
+    ),
+);
+const unread = computed(() =>
+    alerts.value.some(
+        (t) =>
+            !profile.value?.seen ||
+            Date.parse(t.updated) > Date.parse(profile.value.seen),
+    ),
+);
+const counts = computed<Record<string, number | string>>(() => ({
+    repos: scoped.value.length,
+    prs: queueBusy.value ? '…' : prs.value.length,
+    issues: queueBusy.value ? '…' : issues.value.length,
+}));
+const results = computed(() => {
+    const actions = [
+        ...repos.value.map((r) => ({
+            text: nameOf(r),
+            label: 'Repositório',
+            icon: BookMarked,
+            run: () => go('repo/' + nameOf(r)),
+        })),
+        ...profile.value!.orgs.map((o) => ({
+            text: o,
+            label: 'Organização',
+            icon: Building2,
+            run: () => organization(o),
+        })),
+        ...tasks.value.map((t) => ({
+            text: t.repo + ' #' + t.number + ' ' + t.title,
+            label: t.kind === 'pr' ? 'PR' : 'Issue',
+            icon: t.kind === 'pr' ? GitPullRequest : CircleDot,
+            run: () => open(t),
+        })),
+        ...nav.map(([id, label, icon]) => ({
+            text: label,
+            label: 'Página',
+            icon,
+            run: () => go(id),
+        })),
+        ...creations.map(([kind, label, icon]) => ({
+            text: label,
+            label: 'Criar',
+            icon,
+            run: () => create(kind),
+        })),
+    ];
+    return actions
+        .filter((x) => matches(x.text + ' ' + x.label, keyword.value))
+        .slice(0, 100);
+});
+const creations = [
+    ['repo', 'Novo repositório', BookMarked],
+    ['pr', 'Novo pull request', GitPullRequest],
+    ['issue', 'Nova issue', CircleDot],
+] as const;
+function dismiss() {
+    menu.value = '';
+    dialog.value = '';
+    item.value = undefined;
+    mobile.value = false;
+    newKind.value = undefined;
+}
+function toggle(id: string) {
+    menu.value = menu.value === id ? '' : id;
+}
+function modal(id: string) {
+    dismiss();
+    keyword.value = '';
+    highlight.value = 0;
+    dialog.value = id;
+}
+function open(t: Task) {
+    dismiss();
+    item.value = t;
+}
+function create(kind: 'pr' | 'issue' | 'repo') {
+    dismiss();
+    newKind.value = kind;
+}
+function resetFilters() {
+    query.value = '';
+    filter.value = '';
+    alpha.value = false;
+}
+function go(id: string, keep = false) {
+    dismiss();
+    if (!keep) resetFilters();
+    location.hash = id;
+}
+function organization(o: string) {
+    owner.value = o;
+    go('repos');
+}
+function selectOwner(o: string) {
+    owner.value = o;
+    resetFilters();
+    menu.value = '';
+}
+function goAll(q: string, f: string, a: boolean) {
+    query.value = q;
+    filter.value = f;
+    alpha.value = a;
+    go('repos', true);
+}
+function navigate() {
+    hash.value = location.hash;
+    dismiss();
+    window.scrollTo(0, 0);
+}
+function side() {
+    if (innerWidth <= 960) mobile.value = !mobile.value;
+    else collapsed.value = !collapsed.value;
+}
+function back() {
+    if (history.state?.branchPrev) history.back();
+    else go('repos');
+}
+function click(e: MouseEvent) {
+    if (!(e.target as HTMLElement).closest('.anchor')) menu.value = '';
+}
+function keyboard(e: KeyboardEvent) {
+    const k = e.key.toLowerCase();
+    if (!profile.value) return;
+    if (
+        dialog.value === 'search' &&
+        ['arrowup', 'arrowdown', 'enter'].includes(k)
+    ) {
+        e.preventDefault();
+        if (!results.value.length) return;
+        if (k === 'enter') return results.value[highlight.value]?.run();
+        highlight.value =
+            (highlight.value +
+                (k === 'arrowup' ? -1 : 1) +
+                results.value.length) %
+            results.value.length;
+        void nextTick(() =>
+            document
+                .querySelector('#results .current')
+                ?.scrollIntoView({ block: 'nearest' }),
+        );
+        return;
+    }
+    if ((e.metaKey || e.ctrlKey) && k === 'k') {
+        e.preventDefault();
+        if (dialog.value === 'search') dismiss();
+        else if (!document.querySelector('dialog[open]')) modal('search');
+        return;
+    }
+    if (
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        document.querySelector('dialog[open]')
+    )
+        return;
+    if (k === 'escape') {
+        if (mobile.value || menu.value) dismiss();
+        else if (name.value) back();
+        return;
+    }
+    if ((e.target as HTMLElement).matches('input,textarea,select')) return;
+    if (k === '/') {
+        e.preventDefault();
+        const input = document.querySelector<HTMLInputElement>(
+            'main input[type=search]',
+        );
+        if (input) input.focus();
+        else modal('search');
+    }
+    if (k === '?') modal('keys');
+    if (Date.now() - lastG < 1000) {
+        const page = (
+            {
+                h: 'home',
+                r: 'repos',
+                p: 'prs',
+                i: 'issues',
+                a: 'runs',
+            } as Record<string, string>
+        )[k];
+        if (page) go(page);
+        lastG = 0;
+    }
+    if (k === 'g') lastG = Date.now();
+}
+let lastG = 0,
+    timer = 0;
+function onHash(e: HashChangeEvent) {
+    navigate();
+    if (name.value && new URL(e.oldURL).pathname === location.pathname)
+        history.replaceState({ branchPrev: true }, '');
+}
+function session() {
+    void verify();
+}
+watch(profile, (p) => {
+    if (!p) {
+        dismiss();
+        owner.value = '';
+        hash.value = '';
+        resetFilters();
+        keyword.value = '';
+    }
+});
+onMounted(() => {
+    window.addEventListener('hashchange', onHash);
+    window.addEventListener('keydown', keyboard);
+    document.addEventListener('click', click);
+    window.addEventListener('focus', session);
+    window.addEventListener('pageshow', session);
+    document.addEventListener('visibilitychange', session);
+    timer = window.setInterval(session, 20000);
+    void refresh();
+});
+onBeforeUnmount(() => {
+    clearInterval(timer);
+    window.removeEventListener('hashchange', onHash);
+    window.removeEventListener('keydown', keyboard);
+    document.removeEventListener('click', click);
+    window.removeEventListener('focus', session);
+    window.removeEventListener('pageshow', session);
+    document.removeEventListener('visibilitychange', session);
+});
+</script>
+<template>
+    <Head :title="title" />
+    <div v-if="!profile" class="startup">
+        <section class="card panel stack">
+            <div class="brand">
+                <button>
+                    <img src="/favicon.svg" alt="" width="32" />Branch
+                </button>
+            </div>
+            <template v-if="failure"
+                ><h2>Conexão com o GitHub</h2>
+                <p>{{ failure }}</p>
+                <p class="info">
+                    Confira no Terminal a conta ativa neste computador. Para
+                    entrar, use <code>gh auth login</code>. Para trocar, use
+                    <code>gh auth switch</code>.
+                </p>
+                <pre>gh auth status -h github.com</pre>
+                <button class="btn dark" @click="refresh">
+                    Conectar conta ativa
+                </button></template
+            >
+            <div v-else class="muted flex">
+                <RefreshCw class="spin orange" :size="17" />Carregando
+                repositórios da conta ativa…
+            </div>
+        </section>
+    </div>
+    <div v-else :key="profile.stamp" :class="{ show: mobile, collapsed }">
+        <div class="mask" @click="side" />
+        <aside>
+            <div class="brand">
+                <button
+                    @click="
+                        owner = '';
+                        go('home');
+                    "
+                >
+                    <img src="/favicon.svg" width="32" alt="" />Branch</button
+                ><button class="icon" title="Alternar menu" @click="side">
+                    <PanelLeft :size="18" />
+                </button>
+            </div>
+            <div class="scroll grow">
+                <button
+                    v-for="[id, label, icon] in nav"
+                    :key="id"
+                    :title="label"
+                    class="nav"
+                    :class="{ active: view === id }"
+                    @click="go(id)"
+                >
+                    <component :is="icon" :size="18" /><span>{{ label }}</span
+                    ><span v-if="counts[id] !== undefined" class="count">{{
+                        counts[id]
+                    }}</span>
+                </button>
+                <div class="sidegroup">
+                    <button class="cap" @click="go('orgs')">
+                        Organizações <ChevronRight :size="14" />
+                    </button>
+                    <button
+                        v-for="o in profile.orgs"
+                        :key="o"
+                        class="nav"
+                        :title="o"
+                        :class="{ active: owner === o }"
+                        @click="organization(o)"
+                    >
+                        <Avatar :name="o" :size="21" square /><span
+                            class="cut"
+                            >{{ o }}</span
+                        >
+                    </button>
+                    <p v-if="!profile.orgs.length" class="info">
+                        Sem organizações visíveis
+                    </p>
+                </div>
+                <div class="sidegroup favs">
+                    <button class="cap" @click="go('favorites')">
+                        Favoritos <ChevronRight :size="14" />
+                    </button>
+                    <button
+                        v-for="r in favoriteRepos"
+                        :key="r.id"
+                        class="nav"
+                        :class="{ active: name === nameOf(r) }"
+                        :title="nameOf(r)"
+                        @click="go('repo/' + nameOf(r))"
+                    >
+                        <BookMarked :size="16" /><span class="cut">{{
+                            r.name
+                        }}</span>
+                    </button>
+                    <p v-if="!favoriteRepos.length" class="info small">
+                        Use a estrela de um repositório para fixá-lo aqui.
+                    </p>
+                </div>
+            </div>
+            <div class="sidefoot">
+                <button class="nav" title="Atalhos" @click="modal('keys')">
+                    <Keyboard :size="17" /><span>Atalhos</span>
+                </button>
+                <button
+                    class="nav"
+                    title="Configurações"
+                    @click="modal('settings')"
+                >
+                    <Settings :size="17" /><span>Configurações</span>
+                </button>
+                <button
+                    class="connect"
+                    title="Conexão com o GitHub"
+                    @click="modal('connection')"
+                >
+                    <ShieldCheck :size="20" class="green" /><span class="grow"
+                        ><b>GitHub conectado</b
+                        ><small class="cut">@{{ profile.login }}</small></span
+                    ><ChevronRight :size="15" />
+                </button>
+            </div>
+        </aside>
+        <main>
+            <header>
+                <button class="mobile icon" title="Abrir menu" @click="side">
+                    <Menu :size="20" />
+                </button>
+                <button class="global" @click="modal('search')">
+                    <Search :size="17" /><span class="cut grow"
+                        >Buscar em tudo...</span
+                    ><span class="key"><Command :size="12" /> K</span>
+                </button>
+                <div class="grow" />
+                <button
+                    class="icon"
+                    :disabled="busy"
+                    title="Atualizar GitHub"
+                    @click="
+                        version++;
+                        refresh();
+                    "
+                >
+                    <RefreshCw :class="{ spin: busy }" :size="17" />
+                </button>
+                <button
+                    class="icon bell"
+                    :class="{ unread }"
+                    title="Notificações"
+                    @click="modal('alerts')"
+                >
+                    <Bell :size="20" /></button
+                ><span class="split" />
+                <div class="anchor">
+                    <button class="person" @click="toggle('profile')">
+                        <Avatar :name="profile.login" :size="33" /><span
+                            class="cut"
+                            >{{ profile.name }}</span
+                        ><ChevronDown :size="15" />
+                    </button>
+                    <div v-if="menu === 'profile'" class="pop">
+                        <span class="mlabel">@{{ profile.login }}</span
+                        ><button
+                            class="menuitem"
+                            @click="organization(profile.login)"
+                        >
+                            Meus repositórios</button
+                        ><a
+                            class="menuitem"
+                            :href="gh(profile.login)"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            >Perfil no GitHub <ArrowUpRight :size="15" /></a
+                        ><button class="menuitem" @click="modal('connection')">
+                            Conta ativa
+                        </button>
+                    </div>
+                </div>
+            </header>
+            <div class="content">
+                <Repository
+                    v-if="name && /^[\w.-]+\/[\w.-]+$/.test(name)"
+                    :key="name"
+                    :name="name"
+                    :initial="repoTab"
+                    :version="version"
+                    @open="open"
+                    @create="create"
+                    @back="back"
+                />
+                <template v-else>
+                    <div class="title">
+                        <h1>{{ title }}</h1>
+                        <div class="flex">
+                            <div v-if="view !== 'orgs'" class="anchor">
+                                <button
+                                    class="btn"
+                                    title="Filtrar por conta"
+                                    @click="toggle('accounts')"
+                                >
+                                    <Avatar
+                                        v-if="owner"
+                                        :name="owner"
+                                        :size="18"
+                                        square
+                                    /><Building2 v-else :size="16" /><span
+                                        class="desktop cut"
+                                        >{{ owner || 'Todas as contas' }}</span
+                                    ><span class="mobile cut">{{
+                                        owner || 'Contas'
+                                    }}</span
+                                    ><ChevronDown :size="14" />
+                                </button>
+                                <div v-if="menu === 'accounts'" class="pop">
+                                    <button
+                                        class="menuitem"
+                                        @click="selectOwner('')"
+                                    >
+                                        <Building2 :size="17" />Todas as contas
+                                        <Check v-if="!owner" :size="15" />
+                                    </button>
+                                    <button
+                                        v-for="o in accounts"
+                                        :key="o"
+                                        class="menuitem"
+                                        @click="selectOwner(o)"
+                                    >
+                                        <Avatar :name="o" square :size="19" />{{
+                                            o
+                                        }}<Check
+                                            v-if="owner === o"
+                                            :size="15"
+                                        />
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="anchor">
+                                <button class="btn dark" @click="toggle('new')">
+                                    <Plus :size="17" />Novo<ChevronDown
+                                        :size="14"
+                                    />
+                                </button>
+                                <div v-if="menu === 'new'" class="pop">
+                                    <button
+                                        v-for="[id, label, icon] in creations"
+                                        :key="id"
+                                        class="menuitem"
+                                        @click="create(id)"
+                                    >
+                                        <component :is="icon" :size="16" />{{
+                                            label
+                                        }}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <template v-if="view === 'home'">
+                        <HeatMap
+                            v-if="profile.activity && !owner"
+                            :days="profile.days"
+                        />
+                        <div class="columns">
+                            <RepoList :items="scoped" short @all="goAll" />
+                            <div class="stack">
+                                <TaskList
+                                    :items="prs"
+                                    short
+                                    @open="open"
+                                /><TaskList
+                                    v-if="
+                                        prs.filter((p) =>
+                                            p.groups.includes('review'),
+                                        ).length < 3
+                                    "
+                                    :items="issues"
+                                    issue
+                                    short
+                                    @open="open"
+                                />
+                            </div>
+                        </div>
+                        <TaskList
+                            v-if="
+                                prs.filter((p) => p.groups.includes('review'))
+                                    .length >= 3
+                            "
+                            :items="issues"
+                            issue
+                            short
+                            @open="open"
+                        />
+                    </template>
+                    <RepoList
+                        v-if="view === 'repos' || view === 'favorites'"
+                        v-model:query="query"
+                        v-model:filter="filter"
+                        v-model:alphabetical="alpha"
+                        :items="scoped"
+                    />
+                    <TaskList
+                        v-if="view === 'prs' || view === 'issues'"
+                        :key="view"
+                        :issue="view === 'issues'"
+                        :items="view === 'prs' ? prs : issues"
+                        @open="open"
+                    />
+                    <div v-if="view === 'orgs'" class="orggrid">
+                        <button
+                            v-for="o in profile.orgs"
+                            :key="o"
+                            class="card"
+                            @click="organization(o)"
+                        >
+                            <Avatar :name="o" :size="42" square />
+                            <div class="grow">
+                                <h2 class="cut">{{ o }}</h2>
+                                <div class="meta">
+                                    {{
+                                        repos.filter((r) => r.owner.login === o)
+                                            .length
+                                    }}
+                                    repositórios
+                                </div>
+                            </div>
+                            <ArrowRight :size="17" />
+                        </button>
+                        <p v-if="!profile.orgs.length" class="info">
+                            Nenhuma organização disponível.
+                        </p>
+                    </div>
+                    <section v-if="view === 'runs'" class="card">
+                        <div class="head">
+                            <h2>Execuções por repositório</h2>
+                        </div>
+                        <div class="filters">
+                            <label class="search"
+                                ><Search :size="16" /><input
+                                    type="search"
+                                    placeholder="Buscar repositório..."
+                                    v-model="query"
+                            /></label>
+                        </div>
+                        <button
+                            v-for="r in scoped.filter((x) =>
+                                matches(nameOf(x), query),
+                            )"
+                            :key="r.id"
+                            class="row liveRow"
+                            @click="go('repo/' + nameOf(r) + '/runs')"
+                        >
+                            <Avatar
+                                :name="r.owner.login"
+                                :size="24"
+                                square
+                            /><span class="cut grow">{{ nameOf(r) }}</span
+                            ><ChevronRight :size="16" />
+                        </button>
+                    </section>
+                </template>
+            </div>
+        </main>
+        <DialogBox
+            v-if="dialog === 'search'"
+            title="Busca rápida"
+            @close="dismiss"
+        >
+            <label class="search"
+                ><Search :size="17" /><input
+                    v-model="keyword"
+                    autofocus
+                    @input="highlight = 0"
+                    placeholder="Repositório, organização, PR, issue ou ação"
+            /></label>
+            <div id="results">
+                <button
+                    v-for="(r, i) in results"
+                    :key="i"
+                    class="menuitem"
+                    :class="{ current: highlight === i }"
+                    @click="r.run"
+                >
+                    <component :is="r.icon" :size="16" /><span
+                        class="cut grow"
+                        >{{ r.text }}</span
+                    ><small>{{ r.label }}</small>
+                </button>
+                <p v-if="!results.length" class="empty">Nenhum resultado.</p>
+            </div>
+            <div class="info">
+                Use as setas para navegar e Enter para abrir.
+            </div>
+        </DialogBox>
+        <DialogBox
+            v-if="dialog === 'alerts'"
+            title="Notificações"
+            @close="dismiss"
+            ><p class="info">
+                Revisões solicitadas, issues atribuídas e PRs com falhas.
+            </p>
+            <button
+                v-for="t in alerts"
+                :key="t.repo + t.number"
+                class="menuitem"
+                @click="open(t)"
+            >
+                <span class="grow"
+                    >{{ t.title
+                    }}<small class="cut"
+                        >{{ t.repo }} #{{ t.number }}</small
+                    ></span
+                ><ChevronRight :size="15" />
+            </button>
+            <p v-if="!alerts.length">Tudo em dia.</p>
+            <button
+                v-if="unread"
+                class="btn"
+                @click="
+                    preference('seen', true);
+                    dismiss();
+                "
+            >
+                Marcar como lidas no Branch
+            </button></DialogBox
+        >
+        <DialogBox
+            v-if="dialog === 'connection'"
+            title="Conta ativa"
+            @close="dismiss"
+            ><p class="flex">
+                <Avatar :name="profile.login" />@{{ profile.login }} ·
+                github.com
+            </p>
+            <p class="info">
+                O Branch usa a conta ativa do GitHub CLI neste computador. Para
+                trocar, execute o comando no Terminal e recarregue a página.
+            </p>
+            <pre>gh auth switch -h github.com</pre>
+            <button
+                class="btn"
+                @click="
+                    dismiss();
+                    session();
+                "
+            >
+                <Terminal :size="16" />Verificar sessão
+            </button></DialogBox
+        >
+        <DialogBox
+            v-if="dialog === 'settings'"
+            title="Configurações"
+            @close="dismiss"
+            ><button
+                class="btn"
+                @click="preference('activity', !profile.activity)"
+            >
+                {{ profile.activity ? 'Ocultar' : 'Exibir' }} mapa de
+                contribuições</button
+            ><button class="btn" @click="modal('connection')">
+                Conta ativa</button
+            ><button class="btn" @click="modal('keys')">
+                Atalhos de teclado
+            </button>
+            <p class="info">
+                Favoritos e preferências ficam neste computador, separados por
+                conta.
+            </p></DialogBox
+        >
+        <DialogBox
+            v-if="dialog === 'keys'"
+            title="Atalhos de teclado"
+            @close="dismiss"
+            ><div
+                v-for="(key, label) in {
+                    'Busca rápida': '⌘ K / Ctrl K',
+                    'Focar busca': '/',
+                    'Visão geral': 'G H',
+                    Repositórios: 'G R',
+                    'Pull requests': 'G P',
+                    Issues: 'G I',
+                    Actions: 'G A',
+                    'Fechar ou voltar': 'Esc',
+                }"
+                :key="label"
+                class="between"
+            >
+                {{ label }}<kbd>{{ key }}</kbd>
+            </div></DialogBox
+        >
+        <TaskDetail
+            v-if="item"
+            :item="item"
+            @close="dismiss"
+            @updated="
+                dismiss();
+                version++;
+            "
+        />
+        <CreateDialog
+            v-if="newKind"
+            :kind="newKind"
+            :owner="byName(name)?.owner.login || owner"
+            :current="name"
+            @close="dismiss"
+            @created="open"
+        />
+        <div v-if="toast" id="toast" style="display: block" role="status">
+            {{ toast }}
+        </div>
+    </div>
+</template>
