@@ -57,7 +57,7 @@ import type { Task } from '../branch';
 import Packages from '../components/Packages.vue';
 import ConnectionHelp from '../components/ConnectionHelp.vue';
 import Skeleton from '../components/Skeleton.vue';
-import HeatMap from '../components/HeatMap.vue';
+import Overview from '../components/Overview.vue';
 import Avatar from '../components/Avatar.vue';
 import RepoList from '../components/RepoList.vue';
 import TaskList from '../components/TaskList.vue';
@@ -384,7 +384,11 @@ onBeforeUnmount(() => {
             </button>
         </section>
     </div>
-    <div v-else class="app-shell" :class="{ show: mobile, collapsed }">
+    <div
+        v-else
+        class="app-shell"
+        :class="{ show: mobile, collapsed, 'on-home': view === 'home' }"
+    >
         <div class="mask" @click="side" />
         <aside>
             <div class="brand">
@@ -409,6 +413,17 @@ onBeforeUnmount(() => {
                     ><span v-if="counts[id] !== undefined" class="count">{{
                         counts[id]
                     }}</span>
+                </button>
+                <button
+                    v-if="profile && view === 'home'"
+                    class="rail-user"
+                    :title="'Minha conta · @' + profile.login"
+                    @click="modal('profile')"
+                >
+                    <Avatar :name="profile.login" :size="40" /><span
+                        class="cut"
+                        >{{ profile.name }}</span
+                    >
                 </button>
                 <button
                     class="nav rail-only"
@@ -496,7 +511,7 @@ onBeforeUnmount(() => {
             </div>
         </aside>
         <main>
-            <header>
+            <header v-if="view !== 'home'">
                 <button
                     class="wordmark"
                     @click="go('home')"
@@ -577,7 +592,7 @@ onBeforeUnmount(() => {
                     @back="back"
                 />
                 <template v-else>
-                    <div class="title">
+                    <div class="title" v-if="view !== 'home'">
                         <h1>
                             {{ title
                             }}<span class="title-dot" aria-hidden="true"
@@ -670,11 +685,22 @@ onBeforeUnmount(() => {
                         </div>
                     </div>
                     <template v-if="view === 'home'">
-                        <HeatMap
-                            v-if="!owner && (!profile || profile.activity)"
-                            :days="profile?.days"
+                        <Overview
+                            :items="scoped"
+                            :prs="prs.length"
+                            :issues="issues.length"
+                            :owner="owner"
+                            :unread="unread"
+                            @menu="side"
+                            @modal="modal"
+                            @go="go"
+                            @filter="goAll('', $event, false)"
+                            @refresh="
+                                version++;
+                                refresh(true);
+                            "
                         />
-                        <div class="columns">
+                        <div class="columns" id="project-lists">
                             <RepoList :items="scoped" short @all="goAll" />
                             <div class="stack">
                                 <TaskList
@@ -810,6 +836,65 @@ onBeforeUnmount(() => {
                 </template>
             </div>
         </main>
+        <DialogBox
+            v-if="dialog === 'accounts'"
+            title="Filtrar por conta"
+            @close="dismiss"
+        >
+            <button
+                class="menuitem"
+                @click="
+                    selectOwner('');
+                    dismiss();
+                "
+            >
+                <Building2 :size="18" />Todas as contas<Check
+                    v-if="!owner"
+                    :size="16"
+                />
+            </button>
+            <button
+                v-for="account in accounts"
+                :key="account"
+                class="menuitem"
+                @click="
+                    selectOwner(account);
+                    dismiss();
+                "
+            >
+                <Avatar :name="account" :size="24" square />{{ account
+                }}<Check v-if="owner === account" :size="16" />
+            </button>
+        </DialogBox>
+        <DialogBox v-if="dialog === 'create'" title="Novo" @close="dismiss">
+            <button
+                v-for="[id, label, icon] in creations"
+                :key="id"
+                class="menuitem"
+                @click="create(id)"
+            >
+                <component :is="icon" :size="18" />{{ label }}
+            </button>
+        </DialogBox>
+        <DialogBox
+            v-if="dialog === 'profile' && profile"
+            :title="profile.name"
+            @close="dismiss"
+        >
+            <button class="menuitem" @click="organization(profile.login)">
+                <Avatar :name="profile.login" :size="24" />Meus repositórios
+            </button>
+            <a
+                class="menuitem"
+                :href="gh(profile.login)"
+                target="_blank"
+                rel="noopener noreferrer"
+                ><ArrowUpRight :size="18" />Perfil no GitHub</a
+            >
+            <button class="menuitem" @click="modal('connection')">
+                <Terminal :size="18" />Conta ativa
+            </button>
+        </DialogBox>
         <DialogBox
             v-if="dialog === 'search'"
             title="Busca rápida"
@@ -958,3 +1043,4 @@ onBeforeUnmount(() => {
     </div>
 </template>
 <style src="../../css/aurora.css"></style>
+<style src="../../css/overview.css"></style>

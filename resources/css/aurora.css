@@ -282,158 +282,6 @@ pre,
 .columns + .card {
     margin-top: 18px;
 }
-.heat {
-    position: relative;
-    display: grid;
-    grid-template-columns: 34% minmax(0, 1fr);
-    align-items: stretch;
-    background: linear-gradient(115deg, #d4e9ff, #f8dcfb 70%, #cdeaff);
-    border-radius: var(--radius);
-    padding: 0;
-    margin-bottom: 20px;
-    box-shadow: var(--shadow);
-    isolation: isolate;
-}
-.cover {
-    position: relative;
-    min-height: clamp(228px, 18vw, 380px);
-}
-.heat::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    background:
-        linear-gradient(
-            90deg,
-            transparent 30%,
-            #f8dcfb00 34%,
-            #e2edff 46%,
-            #ecdffc33 75%
-        ),
-        url('../images/aurora.webp') left 47% / 46% auto no-repeat;
-}
-.calendar-link {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    padding: 10px 15px 0 0;
-    background: var(--surface);
-    border-radius: 0 26px 0 0;
-    gap: 8px;
-    font-weight: 560;
-    font-size: 11px;
-    text-transform: uppercase;
-}
-.calendar-link:before,
-.calendar-link:after {
-    content: '';
-    position: absolute;
-    width: 24px;
-    height: 24px;
-    background: radial-gradient(
-        circle at 100% 0,
-        transparent 23.5px,
-        var(--surface) 24px
-    );
-}
-.calendar-link:before {
-    bottom: 100%;
-    left: 0;
-}
-.calendar-link:after {
-    left: 100%;
-    bottom: 0;
-}
-.calendar-link b {
-    font-size: 36px;
-    line-height: 1;
-    letter-spacing: -0.065em;
-    font-weight: 650;
-}
-.calendar-link svg {
-    color: var(--purple);
-}
-.calendar-link:hover {
-    color: var(--purple);
-}
-.activity {
-    min-width: 0;
-    align-self: stretch;
-    margin: 9px 9px 9px 0;
-    padding: clamp(17px, 1.5vw, 27px) clamp(19px, 2vw, 34px);
-    border-radius: calc(var(--radius) - 6px);
-    background: linear-gradient(110deg, #ffffffd9, #ffffffed);
-    box-shadow:
-        inset 0 0 0 1px white,
-        0 10px 30px #230f4910;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-}
-.heat h2 {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-}
-.heat h2 strong {
-    font-weight: 670;
-    font-size: clamp(32px, 3.4vw, 58px);
-    line-height: 1.1;
-    letter-spacing: -0.07em;
-}
-.heat h2 span {
-    margin: 0;
-    font-weight: 650;
-    font-size: 15px;
-    letter-spacing: -0.03em;
-    color: var(--ink);
-}
-.heat h2 small {
-    display: block;
-    font-size: 12px;
-    font-weight: 450;
-    letter-spacing: -0.015em;
-    margin-top: 1px;
-}
-.legend {
-    gap: 4px;
-}
-.legend i {
-    height: 10px;
-    width: 10px;
-}
-.activity .cal {
-    min-width: 490px;
-    margin: 15px 0 0;
-}
-.activity .cell {
-    aspect-ratio: 1;
-    border-radius: 3px;
-}
-.activity .cells,
-.activity .months {
-    gap: clamp(2px, 0.22vw, 4px);
-}
-.activity .cell:hover {
-    outline: none;
-    transform: scale(1.32);
-    box-shadow:
-        0 0 0 1px white,
-        0 2px 7px #4e349d60;
-}
-.sk-total {
-    width: 38%;
-    height: 38px;
-    margin-bottom: 38px;
-}
-.sk-map .placeholder.cell {
-    animation: none;
-}
-.heat h2 strong {
-    white-space: nowrap;
-}
 @media (min-width: 641px) {
     .title .btn .mobile {
         display: none;
@@ -509,15 +357,6 @@ pre,
         padding: 7px 9px;
         font-size: 12px;
     }
-    .activity {
-        padding: 16px;
-    }
-    .heat {
-        grid-template-columns: 32% minmax(0, 1fr);
-    }
-    .cover {
-        min-height: 210px;
-    }
 }
 @media (max-width: 960px) {
     aside {
@@ -532,32 +371,6 @@ pre,
     header {
         gap: 8px;
     }
-    .heat::before {
-        background-size:
-            100%,
-            auto 100%;
-        background-position:
-            center,
-            -30px center;
-    }
-    .heat {
-        grid-template-columns: 31% minmax(0, 1fr);
-    }
-    .cover {
-        min-height: 190px;
-    }
-    .activity .cal {
-        min-width: 430px;
-    }
-    .legend span {
-        display: none;
-    }
-    .calendar-link b {
-        font-size: 29px;
-    }
-    .calendar-link {
-        font-size: 10px;
-    }
 }
 @media (max-width: 820px) {
     .columns {
@@ -568,17 +381,6 @@ pre,
     }
     .content {
         padding-inline: 18px;
-    }
-    .heat {
-        grid-template-columns: 30% minmax(0, 1fr);
-    }
-    .heat::before {
-        background-position:
-            center,
-            -56px center;
-    }
-    .legend {
-        display: none;
     }
 }
 @media (max-width: 640px) {
@@ -623,60 +425,6 @@ pre,
         height: 34px;
         min-height: 34px;
     }
-    .heat {
-        display: block;
-        margin-bottom: 14px;
-        padding: 0 5px 5px;
-    }
-    .heat::before {
-        background:
-            linear-gradient(0deg, #efdffd 0%, transparent 48%),
-            url('../images/aurora.webp') center 48% / cover;
-    }
-    .cover {
-        min-height: clamp(154px, 45vw, 230px);
-    }
-    .calendar-link {
-        left: 6px;
-        bottom: 10px;
-        border-radius: 24px;
-        padding: 6px 10px;
-        gap: 6px;
-    }
-    .calendar-link:before,
-    .calendar-link:after {
-        display: none;
-    }
-    .calendar-link b {
-        font-size: 22px;
-    }
-    .calendar-link span {
-        font-size: 8px;
-    }
-    .activity {
-        margin: 0;
-        padding: 14px;
-    }
-    .heat h2 strong {
-        font-size: 32px;
-    }
-    .heat h2 span {
-        font-size: 13px;
-    }
-    .heat h2 small {
-        font-size: 11px;
-    }
-    .activity .cal {
-        min-width: 520px;
-        margin-top: 12px;
-    }
-    .activity .cell {
-        border-radius: 2px;
-    }
-    .legend {
-        display: flex;
-        gap: 2px;
-    }
     .card {
         border-radius: 21px;
     }
@@ -702,15 +450,6 @@ pre,
     .title h1 {
         font-size: 20px;
     }
-    .legend {
-        display: none;
-    }
-    .heat h2 {
-        gap: 8px;
-    }
-    .heat h2 strong {
-        font-size: 28px;
-    }
     .title .btn {
         padding-inline: 7px;
     }
@@ -725,8 +464,7 @@ pre,
     .nav,
     header .icon,
     .tab,
-    .saved-link,
-    .cell {
+    .saved-link {
         transition:
             transform 0.32s cubic-bezier(0.2, 1.7, 0.45, 1),
             background-color 0.18s,
@@ -741,14 +479,5 @@ pre,
     .nav:active,
     header .icon:active {
         transform: scale(0.96);
-    }
-    .activity {
-        animation: panel-enter 0.5s cubic-bezier(0.18, 1.35, 0.36, 1);
-    }
-    @keyframes panel-enter {
-        from {
-            opacity: 0;
-            transform: translateY(10px);
-        }
     }
 }

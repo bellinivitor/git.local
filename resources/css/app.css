@@ -458,88 +458,6 @@ kbd {
     overflow: hidden;
     box-shadow: 0 2px 4px #11121d03;
 }
-.heat {
-    padding: 21px 24px 24px;
-    margin-bottom: 24px;
-}
-.heat h2 {
-    font-size: 17px;
-    letter-spacing: -0.42px;
-}
-.heat h2 span {
-    font-weight: 400;
-    color: var(--muted);
-    font-size: 14px;
-    letter-spacing: -0.2px;
-    margin-left: 2px;
-}
-.legend {
-    font-size: 11.5px;
-    color: var(--muted);
-    gap: 4px;
-}
-.legend i {
-    width: 12px;
-    height: 12px;
-    border-radius: 3px;
-}
-.legend span:first-child {
-    margin-right: 3px;
-}
-.legend span:last-child {
-    margin-left: 3px;
-}
-.cal {
-    margin-top: 18px;
-    display: grid;
-    grid-template-columns: 32px 1fr;
-    gap: 3px;
-    color: #767881;
-    font-size: 11.5px;
-}
-.months,
-.cells {
-    display: grid;
-    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
-    gap: clamp(2px, 0.27vw, 5px);
-}
-.months {
-    margin-bottom: 7px;
-    line-height: 1.2;
-}
-.days {
-    display: grid;
-    grid-template-rows: repeat(7, 1fr);
-    align-items: center;
-    line-height: 1;
-}
-.cells {
-    grid-template-rows: repeat(7, 1fr);
-    grid-auto-flow: column;
-}
-.cell {
-    aspect-ratio: 1.09;
-    border-radius: 3px;
-    width: 100%;
-    min-height: 0;
-    display: block;
-}
-.cell:hover {
-    outline: 1.6px solid #25252a;
-    outline-offset: 1px;
-}
-#tip {
-    display: none;
-    position: fixed;
-    z-index: 12;
-    border-radius: 6px;
-    background: #202024;
-    color: white;
-    padding: 7px 10px;
-    pointer-events: none;
-    font-size: 12px;
-    transform: translate(-50%, -100%);
-}
 .columns {
     display: grid;
     grid-template-columns: 1.05fr 1fr;
@@ -1136,9 +1054,6 @@ pre {
     .global {
         width: min(46vw, 410px);
     }
-    .heat {
-        padding: 18px;
-    }
     .row {
         padding: 12px 14px;
         min-height: 68px;
@@ -1167,13 +1082,6 @@ pre {
     .tabs {
         padding-left: 19px;
         padding-right: 19px;
-    }
-    .days,
-    .months {
-        font-size: 10px;
-    }
-    .cell {
-        border-radius: 2px;
     }
 }
 @media (max-width: 640px) {
@@ -1221,35 +1129,6 @@ pre {
     }
     .title .dark > svg:last-child {
         display: none;
-    }
-    .heat {
-        padding: 15px 13px;
-        margin-bottom: 16px;
-    }
-    .heat h2 {
-        font-size: 15px;
-    }
-    .heat h2 span {
-        display: block;
-        font-size: 12px;
-        margin: 2px 0 0;
-    }
-    .legend {
-        gap: 3px;
-        font-size: 10px;
-    }
-    .legend i {
-        height: 9px;
-        width: 9px;
-        border-radius: 2px;
-    }
-    .cal {
-        grid-template-columns: 24px 1fr;
-        gap: 2px;
-        margin-top: 14px;
-    }
-    .months {
-        margin-bottom: 4px;
     }
     .head,
     .filters,
@@ -1374,12 +1253,6 @@ pre {
     }
 }
 @media (max-width: 640px) {
-    .cal .days {
-        font-size: 9px;
-    }
-    .heat h2 span {
-        font-size: 11.5px;
-    }
     .head h2 {
         font-size: 17px;
     }
@@ -1500,16 +1373,6 @@ img.avatar {
         transform: rotate(360deg);
     }
 }
-.heatScroll {
-    overflow: auto;
-    scrollbar-width: thin;
-}
-.cal {
-    min-width: 580px;
-}
-.months {
-    text-transform: capitalize;
-}
 .branchselect {
     max-width: min(280px, 42vw);
 }
@@ -1579,9 +1442,6 @@ img.avatar {
     .title .btn > .desktop {
         display: none;
     }
-    .months {
-        font-size: 10px;
-    }
     .startup section {
         max-width: 92vw;
     }
@@ -1592,26 +1452,8 @@ img.avatar {
         scrollbar-width: thin;
     }
 }
-.months span {
-    white-space: nowrap;
-    overflow-wrap: normal;
-}
-.heatScroll {
-    direction: rtl;
-}
-.heatScroll .cal {
-    direction: ltr;
-}
 .columns > .stack {
     min-width: 0;
-}
-@media (max-width: 640px) {
-    .heatScroll {
-        scrollbar-width: none;
-    }
-    .cal {
-        min-width: 700px;
-    }
 }
 .placeholder {
     display: block;
@@ -1658,15 +1500,6 @@ img.avatar {
 }
 .sk-branch {
     width: 42px;
-}
-.sk-map > .placeholder {
-    width: 34%;
-    height: 19px;
-    margin: 4px 0 37px;
-}
-.sk-map .cell {
-    height: auto;
-    border-radius: 3px;
 }
 .connection-help pre {
     white-space: pre-wrap;
