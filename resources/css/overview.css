@@ -14,15 +14,20 @@
     box-shadow: 0 4px 20px #2a224707;
 }
 .overview {
+    --poster-height: clamp(550px, min(79dvh, 56vw), 980px);
     display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(302px, 25vw, 520px);
+    grid-template-columns:
+        minmax(0, 1fr)
+        min(clamp(302px, 25vw, 520px), calc(var(--poster-height) * 0.6));
     gap: 14px;
     margin-bottom: 16px;
 }
 .poster {
     position: relative;
-    container-type: inline-size;
-    min-height: clamp(550px, min(79dvh, 56vw), 980px);
+    /* Cap the overlays by height so the artwork can expand on wide screens. */
+    container-type: size;
+    --curve: min(6cqw, 8.5cqh);
+    height: var(--poster-height);
     background: #dde9ff url('../images/aurora.webp') center 44% / cover
         no-repeat;
     border-radius: clamp(34px, 4vw, 70px);
@@ -65,13 +70,13 @@
 }
 .notch {
     top: -1px;
-    width: 47%;
-    height: clamp(66px, 10.8cqw, 130px);
-    left: 26.5%;
+    width: min(47%, 72cqh);
+    height: clamp(66px, min(10.8cqw, 16cqh), 130px);
+    left: max(26.5%, 50% - 36cqh);
     display: flex;
     justify-content: center;
     align-items: flex-start;
-    padding-top: clamp(8px, 1.75cqw, 25px);
+    padding-top: clamp(8px, min(1.75cqw, 2.5cqh), 25px);
 }
 .notch-edge {
     width: 100%;
@@ -117,35 +122,35 @@
     position: absolute;
     bottom: -1px;
     left: -1px;
-    width: 36%;
+    width: min(36%, 62cqh);
     height: clamp(160px, 23cqw, 33%);
-    border-radius: 0 7cqw 0 0;
+    border-radius: 0 min(7cqw, 10cqh) 0 0;
     background: var(--surface);
-    padding: 1.05cqw 1.05cqw 0 0;
+    padding: min(1.05cqw, 1.5cqh) min(1.05cqw, 1.5cqh) 0 0;
 }
 .repo-cutout::before,
 .repo-cutout::after {
     content: '';
     position: absolute;
-    width: 6cqw;
-    height: 6cqw;
+    width: var(--curve);
+    height: var(--curve);
     background: radial-gradient(
         circle at 100% 0,
-        transparent calc(6cqw - 1px),
-        var(--surface) 6cqw
+        transparent calc(var(--curve) - 1px),
+        var(--surface) var(--curve)
     );
     pointer-events: none;
 }
 .repo-cutout::before {
-    bottom: 100%;
+    bottom: calc(100% - 1px);
     left: 0;
 }
 .repo-cutout::after {
-    left: 100%;
+    left: calc(100% - 1px);
     bottom: 0;
 }
 .overview-repos {
-    border-radius: 5.9cqw;
+    border-radius: var(--curve);
     background: white;
     width: 100%;
     height: 100%;
@@ -153,7 +158,7 @@
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    padding: 2.35cqw 3.1cqw;
+    padding: min(2.35cqw, 3cqh) min(3.1cqw, 4.5cqh);
     box-shadow: 0 5px 18px #221d5406;
 }
 .repo-tags {
@@ -166,15 +171,16 @@
 .repo-tags button {
     line-height: 1;
     font-weight: 580;
-    font-size: clamp(11px, 1.3cqw, 18px);
-    gap: 0.7cqw;
-    padding: 0.75cqw 1.2cqw;
+    font-size: clamp(11px, min(1.3cqw, 1.9cqh), 18px);
+    gap: min(0.7cqw, 1cqh);
+    padding: min(0.75cqw, 1cqh) min(1.2cqw, 1.7cqh);
     border-radius: 4cqw;
     border: 1px solid #eeedf5;
     box-shadow: 0 3px 8px #2f144206;
 }
 .repo-tags button:last-child {
-    transform: rotate(7deg) translate(3.2cqw, -0.5cqw);
+    transform: rotate(7deg)
+        translate(min(3.2cqw, 4.5cqh), max(-0.5cqw, -0.7cqh));
 }
 .open-collection,
 .period-link,
@@ -188,9 +194,9 @@
 }
 .open-collection {
     position: absolute;
-    right: 2.6cqw;
-    top: 2.4cqw;
-    width: clamp(35px, 6cqw, 86px);
+    right: min(2.6cqw, 4cqh);
+    top: min(2.4cqw, 3.5cqh);
+    width: clamp(35px, min(6cqw, 9cqh), 86px);
 }
 .open-collection svg,
 .period-link svg,
@@ -201,8 +207,8 @@
 .collection-label {
     align-items: flex-start;
     flex-direction: column;
-    gap: 0.6cqw;
-    font-size: clamp(13px, 1.9cqw, 25px);
+    gap: min(0.6cqw, 0.8cqh);
+    font-size: clamp(13px, min(1.9cqw, 2.8cqh), 25px);
     font-weight: 510;
     line-height: 1.2;
     letter-spacing: -0.04em;
@@ -211,21 +217,21 @@
 .collection-label strong,
 .period-foot strong,
 .poster-date b {
-    font-size: clamp(32px, 5.5cqw, 86px);
+    font-size: clamp(32px, min(5.5cqw, 8cqh), 86px);
     line-height: 1;
     font-weight: 560;
     color: #141220;
     letter-spacing: -0.065em;
 }
 .collection-label i {
-    height: 4cqw;
-    width: 7cqw;
+    height: min(4cqw, 6cqh);
+    width: min(7cqw, 10cqh);
 }
 .jump {
     position: absolute;
     left: 3%;
-    bottom: calc(clamp(160px, 23cqw, 33%) + 2cqw);
-    width: clamp(35px, 5cqw, 80px);
+    bottom: calc(clamp(160px, 23cqw, 33%) + min(2cqw, 3cqh));
+    width: clamp(35px, min(5cqw, 7.5cqh), 80px);
     color: #10101d;
     background: #ffffffef;
     transform: rotate(-10deg);
@@ -233,9 +239,9 @@
 }
 .glass-dock {
     position: absolute;
-    bottom: 1.4cqw;
-    right: 1.4cqw;
-    width: 55%;
+    bottom: min(1.4cqw, 2cqh);
+    right: min(1.4cqw, 2cqh);
+    width: min(55%, 88cqh);
     height: 24.75cqw;
     max-height: 38%;
     isolation: isolate;
@@ -253,16 +259,16 @@
     top: 11%;
     left: 9%;
     display: grid;
-    gap: 0.4cqw;
+    gap: min(0.4cqw, 0.6cqh);
     justify-items: center;
 }
 .poster-date span {
-    font-size: clamp(10px, 1.28cqw, 18px);
+    font-size: clamp(10px, min(1.28cqw, 1.9cqh), 18px);
     font-weight: 580;
     text-transform: capitalize;
 }
 .poster-date b {
-    font-size: 6cqw;
+    font-size: min(6cqw, 8.5cqh);
     font-weight: 510;
 }
 .poster-name {
@@ -270,7 +276,7 @@
     right: 9%;
     top: 5%;
     font:
-        400 6.7cqw/1.2 'Permanent Marker',
+        400 min(6.7cqw, 10cqh)/1.2 'Permanent Marker',
         sans-serif;
     letter-spacing: -0.065em;
     color: #131020;
@@ -284,7 +290,7 @@
     position: absolute;
     content: '';
     width: 60%;
-    height: 1cqw;
+    height: min(1cqw, 1.5cqh);
     bottom: 0;
     right: -6%;
     background: #9a46ff;
@@ -300,22 +306,22 @@
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     background: white;
-    padding: 0.5cqw 1cqw;
+    padding: min(0.5cqw, 0.75cqh) min(1cqw, 1.5cqh);
 }
 .poster-stats button {
     display: grid;
     justify-items: center;
     align-content: center;
-    gap: 0.6cqw;
+    gap: min(0.6cqw, 0.9cqh);
     border-radius: 5cqw;
     min-width: 0;
 }
 .poster-stats b {
     font-weight: 650;
-    font-size: clamp(11px, 1.36cqw, 21px);
+    font-size: clamp(11px, min(1.36cqw, 2cqh), 21px);
 }
 .poster-stats svg {
-    width: clamp(17px, 2.7cqw, 38px);
+    width: clamp(17px, min(2.7cqw, 4cqh), 38px);
     height: auto;
     stroke-width: 1.7;
 }
@@ -335,8 +341,7 @@
 .overview-side {
     display: grid;
     grid-template-rows: minmax(0, 2.05fr) minmax(0, 1fr);
-    contain: size;
-    container-type: inline-size;
+    container: overview-side / size;
     gap: 14px;
     min-width: 0;
 }
@@ -594,7 +599,7 @@
         gap: 12px;
     }
     .poster {
-        min-height: clamp(365px, 82vw, 540px);
+        height: clamp(365px, 82vw, 540px);
         border-radius: 32px;
     }
     .overview-side {
@@ -602,7 +607,7 @@
         grid-template-columns: 1.3fr 1fr;
         grid-template-rows: auto;
         gap: 12px;
-        container-type: normal;
+        container: none / normal;
     }
     .activity-panel,
     .language-panel,
@@ -670,7 +675,7 @@
         min-height: 150px;
     }
     .poster {
-        min-height: clamp(350px, 105vw, 470px);
+        height: clamp(350px, 105vw, 470px);
     }
     .poster-tools .mobile,
     .poster-tools .finder,
@@ -858,22 +863,30 @@
         display: none;
     }
 }
-@media (min-width: 821px) and (max-height: 780px) {
-    .overview-side {
-        grid-template-rows: minmax(0, 2.2fr) minmax(0, 1fr);
-    }
+@container overview-side (aspect-ratio > 1 / 2) {
     .activity-panel {
-        gap: 10px;
-        padding: 18px 22px;
+        gap: min(4.7cqw, 1.9cqh);
+        padding: min(7cqw, 3.1cqh) 7cqw;
     }
     .period-options button {
-        height: 31px;
+        height: clamp(31px, min(10cqw, 5.2cqh), 50px);
     }
     .period-foot strong {
-        font-size: 36px;
+        font-size: min(13cqw, 6.5cqh);
     }
     .period-link {
-        width: 50px;
+        width: min(18cqw, 9cqh);
+    }
+    .period-days {
+        max-width: 38cqh;
+        gap: min(1.5cqw, 0.75cqh);
+    }
+    .period-days.dense {
+        max-width: 47cqh;
+    }
+    .recent-panel {
+        padding: min(4cqw, 2cqh);
+        gap: min(2.8cqw, 1.4cqh);
     }
 }
 
@@ -907,7 +920,7 @@
     height: 100%;
     border-radius: inherit;
 }
-@media (min-width: 821px) and (max-height: 780px) {
+@media (min-width: 821px) and (max-height: 780px) and (max-aspect-ratio: 2 / 1) {
     .poster {
         background-position: 50% 75%;
     }
