@@ -31,6 +31,7 @@ import {
 } from '../branch';
 import type { Task, Action } from '../branch';
 import RepoLinks from './RepoLinks.vue';
+import { repositoryArt } from '../lib/artwork';
 import Avatar from './Avatar.vue';
 import TaskList from './TaskList.vue';
 import Status from './Status.vue';
@@ -239,36 +240,40 @@ watch([tab, branch, path, commits, state, () => props.version], () => load(), {
 });
 </script>
 <template>
-    <button class="link back" @click="emit('back')">
-        <ArrowLeft :size="15" />Voltar
-    </button>
-    <div class="repohead">
-        <Avatar :name="name.split('/')[0]" :size="44" square />
-        <div class="grow">
-            <p>{{ name.split('/')[0] }}</p>
-            <h1 class="cut">{{ name.split('/')[1] }}</h1>
+    <div class="repohead scene" :class="repositoryArt(repo?.id ?? name)">
+        <button class="link back" @click="emit('back')">
+            <ArrowLeft :size="15" />Voltar
+        </button>
+        <div class="scene-caption flex">
+            <Avatar :name="name.split('/')[0]" :size="44" square />
+            <div class="grow">
+                <p class="cut">{{ name.split('/')[0] }}</p>
+                <h1 class="cut">{{ name.split('/')[1] }}</h1>
+            </div>
         </div>
-        <button
-            v-if="repo"
-            :disabled="saving"
-            class="icon fav"
-            :class="{ on: fav }"
-            title="Favorito"
-            @click="preference('favorite', !fav, repo.id)"
-        >
-            <Star :size="17" />
-        </button>
-        <button class="btn" title="Copiar URL de clonagem" @click="copy">
-            <Copy :size="16" /><span class="desktop">Clonar</span>
-        </button>
-        <a
-            class="btn"
-            :href="currentUrl"
-            target="_blank"
-            rel="noopener noreferrer"
-            title="Abrir no GitHub"
-            ><span class="desktop">GitHub</span><ArrowUpRight :size="16"
-        /></a>
+        <div class="scene-actions flex">
+            <button
+                v-if="repo"
+                :disabled="saving"
+                class="icon fav"
+                :class="{ on: fav }"
+                title="Favorito"
+                @click="preference('favorite', !fav, repo.id)"
+            >
+                <Star :size="17" />
+            </button>
+            <button class="btn" title="Copiar URL de clonagem" @click="copy">
+                <Copy :size="16" /><span class="desktop">Clonar</span>
+            </button>
+            <a
+                class="btn"
+                :href="currentUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Abrir no GitHub"
+                ><span class="desktop">GitHub</span><ArrowUpRight :size="16"
+            /></a>
+        </div>
     </div>
     <p v-if="repo?.description" class="info section">{{ repo.description }}</p>
     <RepoLinks v-if="repo" :repo="repo" />

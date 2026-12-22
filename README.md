@@ -22,7 +22,7 @@ Ao abrir a página, o servidor local consulta a credencial ativa do `gh` para `g
 | **Packages**      | Selecione uma organização e um registro. Cada pacote mostra a visibilidade, a última atualização e o repositório associado, quando disponível. Clique no nome para abrir o pacote no GitHub.                                                                                                                                |
 | **Sino**          | Revisões solicitadas, issues atribuídas e PRs com verificações em falha. Marcar como lidas afeta apenas o painel local.                                                                                                                                                                                                     |
 
-Na visão geral, o botão **+** abre o menu de criação. As etiquetas **privados** e **públicos** filtram os repositórios. Use as setas de **Recentes** para alternar entre projetos e clique no nome para abrir um deles. A seta para baixo sobre a ilustração leva às listas.
+Na visão geral, o botão **+** abre o menu de criação. As etiquetas **privados** e **públicos** filtram os repositórios. Use as setas de **Recentes** para alternar entre projetos e clique no nome para abrir um deles. Cada projeto recebe uma das quatro ilustrações com base no ID do repositório no GitHub. A capa se repete no cabeçalho do projeto e permanece a mesma se você mudar o nome dele. A seta para baixo sobre a ilustração leva às listas.
 
 ### Como ler os contadores
 

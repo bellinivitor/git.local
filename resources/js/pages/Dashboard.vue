@@ -54,6 +54,7 @@ import {
     byName,
 } from '../branch';
 import type { Task } from '../branch';
+import { sectionArt } from '../lib/artwork';
 import Packages from '../components/Packages.vue';
 import ConnectionHelp from '../components/ConnectionHelp.vue';
 import Skeleton from '../components/Skeleton.vue';
@@ -592,27 +593,18 @@ onBeforeUnmount(() => {
                     @back="back"
                 />
                 <template v-else>
-                    <div class="title" v-if="view !== 'home'">
-                        <h1>
+                    <div
+                        class="title scene"
+                        v-if="view !== 'home'"
+                        :class="sectionArt[view]"
+                    >
+                        <h1 class="scene-caption">
                             {{ title
                             }}<span class="title-dot" aria-hidden="true"
                                 >.</span
                             >
                         </h1>
-                        <div class="flex">
-                            <button
-                                v-if="
-                                    view === 'repos' &&
-                                    profile?.orgs.includes(owner)
-                                "
-                                class="btn"
-                                title="Packages da organização"
-                                @click="go('packages')"
-                            >
-                                <Package :size="16" /><span class="desktop"
-                                    >Packages</span
-                                >
-                            </button>
+                        <div class="scene-actions flex">
                             <div
                                 v-if="view !== 'orgs' && view !== 'packages'"
                                 class="anchor"
@@ -659,6 +651,19 @@ onBeforeUnmount(() => {
                                     </button>
                                 </div>
                             </div>
+                            <button
+                                v-if="
+                                    view === 'repos' &&
+                                    profile?.orgs.includes(owner)
+                                "
+                                class="btn"
+                                title="Packages da organização"
+                                @click="go('packages')"
+                            >
+                                <Package :size="16" /><span class="desktop"
+                                    >Packages</span
+                                >
+                            </button>
                             <div class="anchor">
                                 <button
                                     class="btn dark"
@@ -1044,3 +1049,4 @@ onBeforeUnmount(() => {
 </template>
 <style src="../../css/aurora.css"></style>
 <style src="../../css/overview.css"></style>
+<style src="../../css/scenes.css"></style>

@@ -1423,9 +1423,6 @@ img.avatar {
     .title .btn:not(.dark) {
         max-width: 39vw;
     }
-    .title .anchor:first-child:not(:last-child) .pop {
-        right: -60px;
-    }
     .person .avatar {
         width: 30px;
         height: 30px;

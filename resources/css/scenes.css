@@ -1,0 +1,136 @@
+.art-skyline {
+    --art: url('../images/skyline.webp');
+    --art-base: #b1dcff;
+    --focus: 44%;
+}
+.art-orbit {
+    --art: url('../images/orbit.webp');
+    --art-base: #c6b1ff;
+    --focus: 37%;
+}
+.art-studio {
+    --art: url('../images/studio.webp');
+    --art-base: #ffc8dc;
+    --focus: 40%;
+}
+.art-cat {
+    --art: url('../images/cat.webp');
+    --art-base: #f3ceee;
+    --focus: 47%;
+}
+
+.scene {
+    --corner: clamp(19px, 2vw, 34px);
+    position: relative;
+    align-items: start;
+    justify-content: flex-end;
+    padding: clamp(14px, 1.5vw, 24px);
+    height: clamp(138px, min(13vw, 21dvh), 210px);
+    border-radius: var(--radius) var(--radius) var(--radius) 0;
+    background: var(--art-base) var(--art) center var(--focus) / cover no-repeat;
+}
+.scene-caption {
+    position: absolute;
+    bottom: -1px;
+    left: -1px;
+    padding: 15px 30px 1px 4px;
+    border-top-right-radius: calc(var(--corner) + 9px);
+    background: var(--surface);
+    max-width: min(80%, 680px);
+}
+.scene-caption::before,
+.scene-caption::after {
+    content: '';
+    position: absolute;
+    width: var(--corner);
+    height: var(--corner);
+    background: radial-gradient(
+        circle at 100% 0,
+        transparent calc(var(--corner) - 1px),
+        var(--surface) var(--corner)
+    );
+    pointer-events: none;
+}
+.scene-caption::before {
+    bottom: calc(100% - 1px);
+    left: 0;
+}
+.scene-caption::after {
+    left: calc(100% - 1px);
+    bottom: 0;
+}
+.scene-actions {
+    max-width: 100%;
+    align-items: center;
+}
+.title .scene-actions {
+    width: 100%;
+    justify-content: flex-end;
+}
+.scene-actions .anchor:not(:last-child) {
+    margin-right: auto;
+}
+.scene-actions .anchor:not(:last-child) .pop {
+    left: 0;
+    right: auto;
+    overflow-wrap: anywhere;
+}
+.scene-actions .btn:not(.dark),
+.scene-actions .fav,
+.scene .back {
+    background: #fffffff5;
+    color: var(--ink);
+    border: 0;
+    box-shadow: 0 4px 16px #2c194d12;
+}
+.scene-actions .btn:not(.dark):hover,
+.scene-actions .fav:hover,
+.scene .back:hover {
+    background: #f7f3ff;
+    color: var(--purple);
+}
+.scene .back {
+    margin: 0 auto 0 0;
+    border-radius: 40px;
+    padding-inline: 16px;
+    font-weight: 600;
+}
+.repohead .scene-actions > *,
+.scene .back {
+    height: 40px;
+}
+.scene-actions .fav {
+    width: 40px;
+}
+.repohead .scene-caption {
+    gap: 14px;
+}
+.repohead .scene-caption h1 {
+    white-space: nowrap;
+}
+@media (max-width: 640px) {
+    .scene {
+        padding: 10px;
+        height: 154px;
+    }
+    .scene-caption {
+        padding: 10px 18px 1px 2px;
+    }
+    .repohead .scene-actions,
+    .repohead .scene-caption {
+        gap: 6px;
+    }
+    .repohead .scene-actions > *,
+    .scene .back {
+        height: 34px;
+    }
+    .scene .back {
+        padding-inline: 11px;
+    }
+    .scene-actions .fav {
+        width: 34px;
+    }
+    .scene .scene-actions .anchor .pop {
+        max-width: calc(100vw - 54px);
+    }
+}

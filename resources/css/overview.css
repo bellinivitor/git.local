@@ -486,9 +486,17 @@
     min-height: 0;
 }
 .recent-cover {
-    background:
-        linear-gradient(120deg, #ffc7db66, #b8e3ff33),
-        url('../images/aurora.webp') 65% 55% / 155% auto;
+    isolation: isolate;
+    overflow: hidden;
+    background: var(--art-base);
+}
+.recent-cover::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 35px;
+    background: var(--art) center var(--focus, 50%) / cover no-repeat;
+    mask-image: linear-gradient(black calc(100% - 15px), transparent);
+    z-index: -1;
 }
 .recent-fav {
     position: absolute;
@@ -654,8 +662,6 @@
         font-size: 22px;
     }
     .recent-cover {
-        background-size: cover;
-        background-position: 45%;
         border-radius: 22px;
     }
     .recent-project {

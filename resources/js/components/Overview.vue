@@ -31,6 +31,7 @@ import {
     preference,
 } from '../branch';
 import type { Repo } from '../branch';
+import { repositoryArt } from '../lib/artwork';
 import Avatar from './Avatar.vue';
 import HeatMap from './HeatMap.vue';
 import Skeleton from './Skeleton.vue';
@@ -49,8 +50,12 @@ const emit = defineEmits<{
     go: [string];
     filter: [string];
 }>();
-const recentIndex = ref(0);
-const recent = computed(() => props.items[recentIndex.value]);
+const selectedId = ref<string>();
+const recent = computed(
+    () =>
+        props.items.find((repo) => repo.id === selectedId.value) ??
+        props.items[0],
+);
 const starred = computed(() =>
     props.items.filter((repo) => profile.value?.favorites.includes(repo.id)),
 );
@@ -78,14 +83,16 @@ const privateCount = computed(
     () => props.items.filter((repo) => repo.isPrivate).length,
 );
 watch(
-    () => props.items,
+    () => props.owner,
     () => {
-        recentIndex.value = 0;
+        selectedId.value = undefined;
     },
 );
 function cycle(step: number) {
+    if (!recent.value) return;
+    const index = props.items.indexOf(recent.value);
     const count = props.items.length;
-    if (count) recentIndex.value = (recentIndex.value + step + count) % count;
+    selectedId.value = props.items[(index + step + count) % count].id;
 }
 const date = computed(() => {
     const iso = Object.keys(profile.value?.days ?? {})
@@ -375,7 +382,12 @@ function scrollToLists() {
                     </div>
                 </div>
                 <div v-if="!profile" class="placeholder loading-recent" />
-                <div v-else-if="recent" :key="recent.id" class="recent-cover">
+                <div
+                    v-else-if="recent"
+                    :key="recent.id"
+                    class="recent-cover"
+                    :class="repositoryArt(recent.id)"
+                >
                     <button
                         class="recent-fav"
                         :class="{ on: starred.includes(recent) }"
