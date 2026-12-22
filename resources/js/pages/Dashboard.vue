@@ -100,7 +100,7 @@ const owner = ref(''),
     keyword = ref(''),
     highlight = ref(0);
 const mobile = ref(false),
-    collapsed = ref(false);
+    collapsed = ref(true);
 const favoriteRepos = computed(() =>
     repos.value.filter((r) => profile.value?.favorites.includes(r.id)),
 );
@@ -388,12 +388,10 @@ onBeforeUnmount(() => {
         <div class="mask" @click="side" />
         <aside>
             <div class="brand">
-                <button @click="go('home')">
-                    <img
-                        src="/favicon.svg"
-                        width="32"
-                        alt=""
-                    />git.local</button
+                <button @click="go('home')" aria-label="git.local · Início">
+                    <img src="/favicon.svg" width="32" alt="" /><span
+                        >git.local</span
+                    ></button
                 ><button class="icon" title="Alternar menu" @click="side">
                     <PanelLeft :size="18" />
                 </button>
@@ -411,6 +409,22 @@ onBeforeUnmount(() => {
                     ><span v-if="counts[id] !== undefined" class="count">{{
                         counts[id]
                     }}</span>
+                </button>
+                <button
+                    class="nav rail-only"
+                    title="Organizações"
+                    :class="{ active: view === 'orgs' }"
+                    @click="go('orgs')"
+                >
+                    <Building2 :size="18" />
+                </button>
+                <button
+                    class="nav rail-only"
+                    title="Favoritos"
+                    :class="{ active: view === 'favorites' }"
+                    @click="go('favorites')"
+                >
+                    <Star :size="18" />
                 </button>
                 <div class="sidegroup">
                     <button class="cap" @click="go('orgs')">
@@ -462,6 +476,7 @@ onBeforeUnmount(() => {
                 </button>
                 <button
                     class="nav"
+                    :disabled="!profile"
                     title="Configurações"
                     @click="modal('settings')"
                 >
@@ -482,6 +497,13 @@ onBeforeUnmount(() => {
         </aside>
         <main>
             <header>
+                <button
+                    class="wordmark"
+                    @click="go('home')"
+                    aria-label="git.local · Visão geral"
+                >
+                    git<span>.</span>local
+                </button>
                 <button class="mobile icon" title="Abrir menu" @click="side">
                     <Menu :size="20" />
                 </button>
@@ -556,7 +578,12 @@ onBeforeUnmount(() => {
                 />
                 <template v-else>
                     <div class="title">
-                        <h1>{{ title }}</h1>
+                        <h1>
+                            {{ title
+                            }}<span class="title-dot" aria-hidden="true"
+                                >.</span
+                            >
+                        </h1>
                         <div class="flex">
                             <button
                                 v-if="
@@ -643,24 +670,9 @@ onBeforeUnmount(() => {
                         </div>
                     </div>
                     <template v-if="view === 'home'">
-                        <section
-                            v-if="!profile && !owner"
-                            class="card heat sk-map"
-                            role="status"
-                            aria-label="Carregando contribuições"
-                        >
-                            <i class="placeholder" />
-                            <div class="cells" style="--cols: 53">
-                                <i
-                                    v-for="n in 371"
-                                    :key="n"
-                                    class="cell placeholder"
-                                />
-                            </div>
-                        </section>
                         <HeatMap
-                            v-else-if="profile?.activity && !owner"
-                            :days="profile.days"
+                            v-if="!owner && (!profile || profile.activity)"
+                            :days="profile?.days"
                         />
                         <div class="columns">
                             <RepoList :items="scoped" short @all="goAll" />
@@ -945,3 +957,4 @@ onBeforeUnmount(() => {
         </div>
     </div>
 </template>
+<style src="../../css/aurora.css"></style>
