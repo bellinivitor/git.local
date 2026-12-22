@@ -128,7 +128,13 @@ Abra a [página Tokens](docs/tokens.png) no menu lateral ou escolha **+ → Novo
 2. Clique em **Continuar no GitHub** e confira a conta aberta no navegador. Em **Repository access**, escolha **Only select repositories** e marque os projetos necessários. O GitHub inclui leitura dos metadados e pode exigir aprovação da organização.
 3. Confira as permissões e clique em **Generate token**. Guarde o valor em um gerenciador de segredos. Use **Gerenciar tokens** para revisar ou revogar acessos no GitHub.
 
-A permissão de escrita em `Contents` também pode permitir [merge de um PR](https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request). As regras do repositório continuam valendo. Os modelos não pedem administração nem edição de workflows. Tokens de acesso refinado têm [limitações](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens#fine-grained-personal-access-tokens-limitations), inclusive para Packages e colaboradores externos.
+A permissão de escrita em `Contents` também pode permitir [merge de um PR](https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request). As regras do repositório continuam valendo. Os seis modelos prontos não pedem administração nem edição de workflows. Tokens de acesso refinado têm [limitações](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens#fine-grained-personal-access-tokens-limitations), inclusive para Packages e colaboradores externos.
+
+#### Permissões personalizadas
+
+Em **Tokens → Personalizado**, comece sem permissões extras ou escolha um dos modelos em **Preencher com**. Selecione a conta ou organização proprietária e procure pelo nome em português ou inglês. O painel lista as [permissões aceitas pelo formulário do GitHub](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens#permissions) para o proprietário escolhido. A leitura de metadados é automática.
+
+Use **Ativas** para conferir a seleção e **Sem acesso** para retirar uma permissão. Ao trocar de proprietário, o painel mantém apenas as permissões de repositório. O formulário personalizado permite informar uma descrição e escolher entre 1 e 366 dias ou uma validade sem expiração, sujeita à política da organização. Prefira o menor prazo necessário. O nome e a descrição seguem no link, então evite incluir segredos.
 
 ## Desenvolvimento
 
