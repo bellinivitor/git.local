@@ -7,7 +7,7 @@
     <meta name="referrer" content="same-origin">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     @vite(['resources/css/app.css', 'resources/js/app.ts', "resources/js/pages/{$page['component']}.vue"])
-    <x-inertia::head><title>Branch</title></x-inertia::head>
+    <x-inertia::head><title>{{ config('app.name') }}</title></x-inertia::head>
 </head>
 <body>
     <x-inertia::app />

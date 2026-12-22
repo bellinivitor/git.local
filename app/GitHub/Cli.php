@@ -12,7 +12,7 @@ class Cli
     {
         $exe = config('branch.gh') ?: (new ExecutableFinder)->find('gh', null, ['/opt/homebrew/bin', '/usr/local/bin', '/usr/bin']);
         if (! $exe || ! is_executable($exe)) {
-            throw new GitHubError('GitHub CLI não encontrado. Instale o gh ou configure BRANCH_GH_BINARY.', 401);
+            throw new GitHubError('GitHub CLI não encontrado. Instale o gh ou configure GIT_LOCAL_GH_BINARY.', 401);
         }
         // Use only the credential selected in gh, never an inherited automation token.
         $env = [

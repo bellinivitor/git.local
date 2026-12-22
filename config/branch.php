@@ -1,6 +1,6 @@
 <?php
 
 return [
-    'gh' => env('BRANCH_GH_BINARY'),
-    'config_dir' => env('BRANCH_GH_CONFIG_DIR'),
+    'gh' => env('GIT_LOCAL_GH_BINARY', env('BRANCH_GH_BINARY')),
+    'config_dir' => env('GIT_LOCAL_GH_CONFIG_DIR', env('BRANCH_GH_CONFIG_DIR')),
 ];

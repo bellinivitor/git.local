@@ -210,9 +210,10 @@ function resetFilters() {
     alpha.value = false;
 }
 function go(id: string, keep = false) {
-    dismiss();
     if (!keep) resetFilters();
     location.hash = id;
+    // A repeated click on the current hash does not fire hashchange.
+    navigate();
 }
 function organization(o: string) {
     owner.value = o;
@@ -231,6 +232,10 @@ function goAll(q: string, f: string, a: boolean) {
 }
 function navigate() {
     hash.value = location.hash;
+    if (view.value === 'home') {
+        owner.value = '';
+        resetFilters();
+    }
     dismiss();
     window.scrollTo(0, 0);
 }
@@ -313,9 +318,9 @@ function keyboard(e: KeyboardEvent) {
 let lastG = 0,
     timer = 0;
 function onHash(e: HashChangeEvent) {
-    navigate();
+    if (hash.value !== location.hash) navigate();
     if (name.value && new URL(e.oldURL).pathname === location.pathname)
-        history.replaceState({ branchPrev: true }, '');
+        history.replaceState({ ...history.state, branchPrev: true }, '');
 }
 function session() {
     void verify();
@@ -355,7 +360,7 @@ onBeforeUnmount(() => {
         <section class="card panel stack">
             <div class="brand">
                 <button>
-                    <img src="/favicon.svg" alt="" width="32" />Branch
+                    <img src="/favicon.svg" alt="" width="32" />git.local
                 </button>
             </div>
             <template v-if="failure"
@@ -381,13 +386,12 @@ onBeforeUnmount(() => {
         <div class="mask" @click="side" />
         <aside>
             <div class="brand">
-                <button
-                    @click="
-                        owner = '';
-                        go('home');
-                    "
-                >
-                    <img src="/favicon.svg" width="32" alt="" />Branch</button
+                <button @click="go('home')">
+                    <img
+                        src="/favicon.svg"
+                        width="32"
+                        alt=""
+                    />git.local</button
                 ><button class="icon" title="Alternar menu" @click="side">
                     <PanelLeft :size="18" />
                 </button>
@@ -770,7 +774,7 @@ onBeforeUnmount(() => {
                     dismiss();
                 "
             >
-                Marcar como lidas no Branch
+                Marcar como lidas no git.local
             </button></DialogBox
         >
         <DialogBox
@@ -782,8 +786,9 @@ onBeforeUnmount(() => {
                 github.com
             </p>
             <p class="info">
-                O Branch usa a conta ativa do GitHub CLI neste computador. Para
-                trocar, execute o comando no Terminal e recarregue a página.
+                O git.local usa a conta ativa do GitHub CLI neste computador.
+                Para trocar, execute o comando no Terminal e recarregue a
+                página.
             </p>
             <pre>gh auth switch -h github.com</pre>
             <button

@@ -168,7 +168,7 @@ export async function request<T>(
         );
     } catch {
         throw Error(
-            'Sem resposta do Branch. Confira a conexão e o Herd antes de tentar novamente.',
+            'Sem resposta do git.local. Confira a conexão e o servidor local.',
         );
     }
     const data = await response.json().catch(() => null);

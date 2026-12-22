@@ -1,11 +1,13 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/blank-vue-starter-kit",
+    "name": "bellinivitor/git.local",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
+    "description": "Painel local para acompanhar repositórios, pull requests, issues e GitHub Actions com a conta ativa do GitHub CLI.",
     "keywords": [
         "laravel",
-        "framework"
+        "github",
+        "vue",
+        "dashboard"
     ],
     "license": "MIT",
     "require": {
