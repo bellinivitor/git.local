@@ -111,6 +111,25 @@ Abra [http://localhost:8000](http://localhost:8000). O endereço no navegador de
 - **Troca de conta.** Execute `gh auth switch -h github.com` e recarregue a página. Ao detectar a troca, o painel descarta os dados e as confirmações da sessão anterior.
 - **Ações no GitHub.** Confira a conta e o destino antes de confirmar. Criar repositórios, PRs e issues, comentar, aprovar, fazer merge, fechar, reabrir ou reexecutar workflows altera o GitHub. Aprovação e merge dependem do commit revisado. Se o PR mudar, revise a nova versão. O merge usa um commit de merge e respeita as regras do repositório.
 
+### Criar um token para outra ferramenta
+
+Abra a [página Tokens](docs/tokens.png) no menu lateral ou escolha **+ → Novo token**. O git.local monta um [link para o formulário oficial do GitHub](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens#pre-filling-fine-grained-personal-access-token-details-using-url-parameters). O painel continua usando a conta do `gh` e não recebe o token criado.
+
+| Tarefa                                        | Permissões preenchidas                                 |
+| --------------------------------------------- | ------------------------------------------------------ |
+| Só leitura                                    | Código em leitura                                      |
+| Editar código                                 | Código em leitura e escrita                            |
+| Criar e revisar PRs entre branches existentes | Código em leitura e pull requests em leitura e escrita |
+| Do push ao merge                              | Código e pull requests em leitura e escrita            |
+| Gerenciar issues                              | Issues em leitura e escrita                            |
+| Consultar Actions                             | Actions em leitura                                     |
+
+1. Escolha a tarefa, a conta ou organização proprietária e a validade. O padrão é **Só leitura** por **30 dias**. Use um nome descritivo, sem segredos, pois ele fará parte do link.
+2. Clique em **Continuar no GitHub** e confira a conta aberta no navegador. Em **Repository access**, escolha **Only select repositories** e marque os projetos necessários. O GitHub inclui leitura dos metadados e pode exigir aprovação da organização.
+3. Confira as permissões e clique em **Generate token**. Guarde o valor em um gerenciador de segredos. Use **Gerenciar tokens** para revisar ou revogar acessos no GitHub.
+
+A permissão de escrita em `Contents` também pode permitir [merge de um PR](https://docs.github.com/en/rest/pulls/pulls#merge-a-pull-request). As regras do repositório continuam valendo. Os modelos não pedem administração nem edição de workflows. Tokens de acesso refinado têm [limitações](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens#fine-grained-personal-access-tokens-limitations), inclusive para Packages e colaboradores externos.
+
 ## Desenvolvimento
 
 O projeto usa Laravel 13, Inertia, Vue 3 e TypeScript. Para editar a interface, rode `npm run dev` em outro terminal. Execute `composer ci:check` para verificar formatação, tipos, análise estática e testes. A suíte usa SQLite em memória (`pdo_sqlite`), um cliente `gh` de teste e respostas simuladas da API.

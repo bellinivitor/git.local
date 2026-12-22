@@ -1,22 +1,22 @@
-.art-skyline {
-    --art: url('../images/skyline.webp');
+.art-azure {
+    --art: url('../images/azure.webp');
     --art-base: #b1dcff;
     --focus: 44%;
 }
-.art-orbit {
-    --art: url('../images/orbit.webp');
+.art-lilac {
+    --art: url('../images/lilac.webp');
     --art-base: #c6b1ff;
-    --focus: 37%;
+    --focus: 46%;
 }
-.art-studio {
-    --art: url('../images/studio.webp');
+.art-rose {
+    --art: url('../images/rose.webp');
     --art-base: #ffc8dc;
-    --focus: 40%;
+    --focus: 46%;
 }
-.art-cat {
-    --art: url('../images/cat.webp');
+.art-peach {
+    --art: url('../images/peach.webp');
     --art-base: #f3ceee;
-    --focus: 47%;
+    --focus: 45%;
 }
 
 .scene {

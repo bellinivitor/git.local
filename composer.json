@@ -65,6 +65,7 @@
             "Composer\\Config::disableProcessTimeout",
             "npm run check",
             "npm run types:check",
+            "node --experimental-strip-types --test tests/Frontend/tokenTemplates.test.mjs",
             "@test"
         ],
         "types:check": [

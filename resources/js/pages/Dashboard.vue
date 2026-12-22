@@ -22,6 +22,7 @@ import {
     ChevronRight,
     Menu,
     PanelLeft,
+    KeyRound,
     Keyboard,
     Settings,
     ShieldCheck,
@@ -55,6 +56,8 @@ import {
 } from '../branch';
 import type { Task } from '../branch';
 import { sectionArt } from '../lib/artwork';
+import TokenTemplates from '../components/TokenTemplates.vue';
+import { tokenSettings } from '../lib/tokenTemplates';
 import Packages from '../components/Packages.vue';
 import ConnectionHelp from '../components/ConnectionHelp.vue';
 import Skeleton from '../components/Skeleton.vue';
@@ -74,6 +77,7 @@ const nav = [
     ['issues', 'Issues', CircleDot],
     ['runs', 'Actions', CirclePlay],
     ['packages', 'Packages', Package],
+    ['tokens', 'Tokens', KeyRound],
 ] as const;
 const titles: Record<string, string> = {
     ...Object.fromEntries(nav.map(([id, t]) => [id, t])),
@@ -604,7 +608,15 @@ onBeforeUnmount(() => {
                                 >.</span
                             >
                         </h1>
-                        <div class="scene-actions flex">
+                        <a
+                            v-if="view === 'tokens'"
+                            class="btn"
+                            :href="tokenSettings"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            >Gerenciar tokens <ArrowUpRight :size="16"
+                        /></a>
+                        <div v-else class="scene-actions flex">
                             <div
                                 v-if="view !== 'orgs' && view !== 'packages'"
                                 class="anchor"
@@ -684,6 +696,12 @@ onBeforeUnmount(() => {
                                         <component :is="icon" :size="16" />{{
                                             label
                                         }}
+                                    </button>
+                                    <button
+                                        class="menuitem"
+                                        @click="go('tokens')"
+                                    >
+                                        <KeyRound :size="16" />Novo token
                                     </button>
                                 </div>
                             </div>
@@ -775,6 +793,16 @@ onBeforeUnmount(() => {
                             Nenhuma organização disponível.
                         </p>
                     </div>
+                    <template v-if="view === 'tokens'">
+                        <TokenTemplates
+                            v-if="profile"
+                            :key="profile.login"
+                            :login="profile.login"
+                            :orgs="profile.orgs"
+                            :owner="owner"
+                        />
+                        <Skeleton v-else class="card" :rows="5" />
+                    </template>
                     <template v-if="view === 'packages'">
                         <Skeleton v-if="!profile" class="card" />
                         <template v-else-if="packageOrg">
@@ -880,6 +908,9 @@ onBeforeUnmount(() => {
             >
                 <component :is="icon" :size="18" />{{ label }}
             </button>
+            <button class="menuitem" @click="go('tokens')">
+                <KeyRound :size="18" />Novo token
+            </button>
         </DialogBox>
         <DialogBox
             v-if="dialog === 'profile' && profile"
@@ -974,6 +1005,9 @@ onBeforeUnmount(() => {
                 github.com
             </p>
             <ConnectionHelp />
+            <button class="btn" @click="go('tokens')">
+                <KeyRound :size="16" />Criar token de acesso
+            </button>
             <button
                 class="btn"
                 @click="
@@ -996,6 +1030,7 @@ onBeforeUnmount(() => {
                 contribuições</button
             ><button class="btn" @click="modal('connection')">
                 Integração com GitHub</button
+            ><button class="btn" @click="go('tokens')">Tokens de acesso</button
             ><button class="btn" @click="modal('keys')">
                 Atalhos de teclado
             </button>

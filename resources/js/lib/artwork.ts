@@ -1,14 +1,15 @@
-const scenes = ['art-skyline', 'art-orbit', 'art-studio', 'art-cat'] as const;
+const scenes = ['art-azure', 'art-lilac', 'art-rose', 'art-peach'] as const;
 type Scene = (typeof scenes)[number];
 
 export const sectionArt: Record<string, Scene> = {
-    repos: 'art-skyline',
-    prs: 'art-studio',
-    issues: 'art-cat',
-    runs: 'art-orbit',
-    packages: 'art-studio',
-    orgs: 'art-skyline',
-    favorites: 'art-cat',
+    repos: 'art-azure',
+    prs: 'art-rose',
+    issues: 'art-peach',
+    runs: 'art-lilac',
+    packages: 'art-rose',
+    tokens: 'art-lilac',
+    orgs: 'art-azure',
+    favorites: 'art-peach',
 };
 
 // The same GitHub ID keeps its cover across renames, filters and sorting.
