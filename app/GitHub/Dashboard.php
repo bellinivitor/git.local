@@ -39,8 +39,10 @@ final class Dashboard
     }
     GQL;
 
+    public function __construct(private readonly PanelCache $cache) {}
+
     /** @return array<string,mixed> */
-    public function profile(GitHub $gh): array
+    private function fetchProfile(GitHub $gh): array
     {
         $repos = [];
         $cursor = null;
@@ -74,20 +76,35 @@ final class Dashboard
                 $days[$day['date']] = $day['contributionCount'];
             }
         }
-        $id = $viewer['databaseId'];
-        $pref = DB::table('github_preferences')->where('github_id', $id)->first();
 
         return [
-            'stamp' => $gh->stamp, 'login' => $viewer['login'], 'name' => $viewer['name'] ?: $viewer['login'],
+            'id' => $viewer['databaseId'], 'login' => $viewer['login'], 'name' => $viewer['name'] ?: $viewer['login'],
             'repos' => array_values($repos), 'orgs' => $names, 'days' => $days,
+        ];
+    }
+
+    /** @return array<string,mixed> */
+    public function profile(GitHub $gh, bool $fresh): array
+    {
+        $profile = $this->cache->read($gh, 'profile', 300, $fresh, fn () => $this->fetchProfile($gh));
+        $id = $profile['id'];
+        $pref = DB::table('github_preferences')->where('github_id', $id)->first();
+        $links = DB::table('repository_links')->where('github_id', $id)->pluck('links', 'repository_id');
+
+        foreach ($profile['repos'] as &$repo) {
+            $repo['links'] = json_decode($links->get($repo['id'], '[]'), true, flags: JSON_THROW_ON_ERROR);
+        }
+
+        return $profile + [
+            'stamp' => $gh->stamp,
             'favorites' => DB::table('github_favorites')->where('github_id', $id)->pluck('repository_id'),
             'activity' => (bool) ($pref->show_activity ?? true), 'seen' => $pref->seen_at ?? null,
         ];
     }
 
     /** @return array<mixed> */
-    public function queue(GitHub $gh): array
+    public function queue(GitHub $gh, bool $fresh): array
     {
-        return $gh->call('graphql', 'POST', ['query' => self::QUEUE])['data'];
+        return $this->cache->read($gh, 'queue', 60, $fresh, fn () => $gh->call('graphql', 'POST', ['query' => self::QUEUE])['data']);
     }
 }

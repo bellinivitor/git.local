@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Skeleton from './Skeleton.vue';
 import { ref, computed, onMounted } from 'vue';
 import { ArrowUpRight, ArrowRight } from '@lucide/vue';
 import { profile, ago, request, gh, message, byName } from '../branch';
@@ -167,7 +168,12 @@ onMounted(() => load('comments'));
                 }}<Status :state="rec.conclusion || rec.status" label />
             </div>
         </template>
-        <p v-if="busy" class="info">Carregando…</p>
+        <Skeleton
+            v-if="busy"
+            :rows="2"
+            :compact="part === 'checks'"
+            label="Carregando detalhes"
+        />
         <div v-else-if="err" class="notice">
             {{ err
             }}<button class="btn" @click="load(part)">Tentar novamente</button>

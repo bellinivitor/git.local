@@ -14,6 +14,7 @@ import {
     GitPullRequest,
     CircleDot,
     CirclePlay,
+    Package,
     Star,
     Building2,
     Plus,
@@ -46,11 +47,16 @@ import {
     gh,
     busy,
     queueBusy,
+    queueError,
+    profileBusy,
     failure,
     toast,
     byName,
 } from '../branch';
 import type { Task } from '../branch';
+import Packages from '../components/Packages.vue';
+import ConnectionHelp from '../components/ConnectionHelp.vue';
+import Skeleton from '../components/Skeleton.vue';
 import HeatMap from '../components/HeatMap.vue';
 import Avatar from '../components/Avatar.vue';
 import RepoList from '../components/RepoList.vue';
@@ -66,6 +72,7 @@ const nav = [
     ['prs', 'Pull requests', GitPullRequest],
     ['issues', 'Issues', CircleDot],
     ['runs', 'Actions', CirclePlay],
+    ['packages', 'Packages', Package],
 ] as const;
 const titles: Record<string, string> = {
     ...Object.fromEntries(nav.map(([id, t]) => [id, t])),
@@ -134,9 +141,9 @@ const unread = computed(() =>
     ),
 );
 const counts = computed<Record<string, number | string>>(() => ({
-    repos: scoped.value.length,
-    prs: queueBusy.value ? '…' : prs.value.length,
-    issues: queueBusy.value ? '…' : issues.value.length,
+    repos: !profile.value || profileBusy.value ? '…' : scoped.value.length,
+    prs: queueBusy.value || !profile.value ? '…' : prs.value.length,
+    issues: queueBusy.value || !profile.value ? '…' : issues.value.length,
 }));
 const results = computed(() => {
     const actions = [
@@ -146,7 +153,7 @@ const results = computed(() => {
             icon: BookMarked,
             run: () => go('repo/' + nameOf(r)),
         })),
-        ...profile.value!.orgs.map((o) => ({
+        ...(profile.value?.orgs ?? []).map((o) => ({
             text: o,
             label: 'Organização',
             icon: Building2,
@@ -215,6 +222,12 @@ function go(id: string, keep = false) {
     // A repeated click on the current hash does not fire hashchange.
     navigate();
 }
+const packageOrg = computed(
+    () =>
+        profile.value?.orgs.find((o) => o === owner.value) ||
+        profile.value?.orgs[0] ||
+        '',
+);
 function organization(o: string) {
     owner.value = o;
     go('repos');
@@ -356,33 +369,22 @@ onBeforeUnmount(() => {
 </script>
 <template>
     <Head :title="title" />
-    <div v-if="!profile" class="startup">
+    <div v-if="!profile && failure" class="startup">
         <section class="card panel stack">
             <div class="brand">
                 <button>
                     <img src="/favicon.svg" alt="" width="32" />git.local
                 </button>
             </div>
-            <template v-if="failure"
-                ><h2>Conexão com o GitHub</h2>
-                <p>{{ failure }}</p>
-                <p class="info">
-                    Confira no Terminal a conta ativa neste computador. Para
-                    entrar, use <code>gh auth login</code>. Para trocar, use
-                    <code>gh auth switch</code>.
-                </p>
-                <pre>gh auth status -h github.com</pre>
-                <button class="btn dark" @click="refresh">
-                    Conectar conta ativa
-                </button></template
-            >
-            <div v-else class="muted flex">
-                <RefreshCw class="spin orange" :size="17" />Carregando
-                repositórios da conta ativa…
-            </div>
+            <h2>Conexão com o GitHub</h2>
+            <p role="alert">{{ failure }}</p>
+            <ConnectionHelp />
+            <button class="btn dark" @click="refresh(true)">
+                Conectar conta ativa
+            </button>
         </section>
     </div>
-    <div v-else :key="profile.stamp" :class="{ show: mobile, collapsed }">
+    <div v-else class="app-shell" :class="{ show: mobile, collapsed }">
         <div class="mask" @click="side" />
         <aside>
             <div class="brand">
@@ -415,7 +417,7 @@ onBeforeUnmount(() => {
                         Organizações <ChevronRight :size="14" />
                     </button>
                     <button
-                        v-for="o in profile.orgs"
+                        v-for="o in profile?.orgs"
                         :key="o"
                         class="nav"
                         :title="o"
@@ -427,7 +429,8 @@ onBeforeUnmount(() => {
                             >{{ o }}</span
                         >
                     </button>
-                    <p v-if="!profile.orgs.length" class="info">
+                    <Skeleton v-if="!profile" :rows="2" compact />
+                    <p v-else-if="!profile.orgs.length" class="info">
                         Sem organizações visíveis
                     </p>
                 </div>
@@ -447,7 +450,8 @@ onBeforeUnmount(() => {
                             r.name
                         }}</span>
                     </button>
-                    <p v-if="!favoriteRepos.length" class="info small">
+                    <Skeleton v-if="!profile" :rows="2" compact />
+                    <p v-else-if="!favoriteRepos.length" class="info small">
                         Use a estrela de um repositório para fixá-lo aqui.
                     </p>
                 </div>
@@ -464,6 +468,7 @@ onBeforeUnmount(() => {
                     <Settings :size="17" /><span>Configurações</span>
                 </button>
                 <button
+                    v-if="profile"
                     class="connect"
                     title="Conexão com o GitHub"
                     @click="modal('connection')"
@@ -471,8 +476,8 @@ onBeforeUnmount(() => {
                     <ShieldCheck :size="20" class="green" /><span class="grow"
                         ><b>GitHub conectado</b
                         ><small class="cut">@{{ profile.login }}</small></span
-                    ><ChevronRight :size="15" />
-                </button>
+                    ><ChevronRight :size="15" /></button
+                ><Skeleton v-else compact :rows="1" />
             </div>
         </aside>
         <main>
@@ -480,7 +485,11 @@ onBeforeUnmount(() => {
                 <button class="mobile icon" title="Abrir menu" @click="side">
                     <Menu :size="20" />
                 </button>
-                <button class="global" @click="modal('search')">
+                <button
+                    class="global"
+                    :disabled="!profile"
+                    @click="modal('search')"
+                >
                     <Search :size="17" /><span class="cut grow"
                         >Buscar em tudo...</span
                     ><span class="key"><Command :size="12" /> K</span>
@@ -488,24 +497,26 @@ onBeforeUnmount(() => {
                 <div class="grow" />
                 <button
                     class="icon"
-                    :disabled="busy"
+                    :disabled="busy || !profile"
                     title="Atualizar GitHub"
                     @click="
                         version++;
-                        refresh();
+                        refresh(true);
                     "
                 >
                     <RefreshCw :class="{ spin: busy }" :size="17" />
                 </button>
                 <button
                     class="icon bell"
+                    :disabled="!profile"
                     :class="{ unread }"
                     title="Notificações"
                     @click="modal('alerts')"
                 >
                     <Bell :size="20" /></button
                 ><span class="split" />
-                <div class="anchor">
+                <i v-if="!profile" class="placeholder sk-user" />
+                <div v-else class="anchor">
                     <button class="person" @click="toggle('profile')">
                         <Avatar :name="profile.login" :size="33" /><span
                             class="cut"
@@ -532,8 +543,9 @@ onBeforeUnmount(() => {
                 </div>
             </header>
             <div class="content">
+                <Skeleton v-if="name && !profile" class="card" :rows="6" />
                 <Repository
-                    v-if="name && /^[\w.-]+\/[\w.-]+$/.test(name)"
+                    v-else-if="name && /^[\w.-]+\/[\w.-]+$/.test(name)"
                     :key="name"
                     :name="name"
                     :initial="repoTab"
@@ -546,9 +558,26 @@ onBeforeUnmount(() => {
                     <div class="title">
                         <h1>{{ title }}</h1>
                         <div class="flex">
-                            <div v-if="view !== 'orgs'" class="anchor">
+                            <button
+                                v-if="
+                                    view === 'repos' &&
+                                    profile?.orgs.includes(owner)
+                                "
+                                class="btn"
+                                title="Packages da organização"
+                                @click="go('packages')"
+                            >
+                                <Package :size="16" /><span class="desktop"
+                                    >Packages</span
+                                >
+                            </button>
+                            <div
+                                v-if="view !== 'orgs' && view !== 'packages'"
+                                class="anchor"
+                            >
                                 <button
                                     class="btn"
+                                    :disabled="!profile"
                                     title="Filtrar por conta"
                                     @click="toggle('accounts')"
                                 >
@@ -589,7 +618,11 @@ onBeforeUnmount(() => {
                                 </div>
                             </div>
                             <div class="anchor">
-                                <button class="btn dark" @click="toggle('new')">
+                                <button
+                                    class="btn dark"
+                                    :disabled="!profile"
+                                    @click="toggle('new')"
+                                >
                                     <Plus :size="17" />Novo<ChevronDown
                                         :size="14"
                                     />
@@ -610,8 +643,23 @@ onBeforeUnmount(() => {
                         </div>
                     </div>
                     <template v-if="view === 'home'">
+                        <section
+                            v-if="!profile && !owner"
+                            class="card heat sk-map"
+                            role="status"
+                            aria-label="Carregando contribuições"
+                        >
+                            <i class="placeholder" />
+                            <div class="cells" style="--cols: 53">
+                                <i
+                                    v-for="n in 371"
+                                    :key="n"
+                                    class="cell placeholder"
+                                />
+                            </div>
+                        </section>
                         <HeatMap
-                            v-if="profile.activity && !owner"
+                            v-else-if="profile?.activity && !owner"
                             :days="profile.days"
                         />
                         <div class="columns">
@@ -661,7 +709,7 @@ onBeforeUnmount(() => {
                     />
                     <div v-if="view === 'orgs'" class="orggrid">
                         <button
-                            v-for="o in profile.orgs"
+                            v-for="o in profile?.orgs"
                             :key="o"
                             class="card"
                             @click="organization(o)"
@@ -679,10 +727,43 @@ onBeforeUnmount(() => {
                             </div>
                             <ArrowRight :size="17" />
                         </button>
-                        <p v-if="!profile.orgs.length" class="info">
+                        <Skeleton v-if="!profile" :rows="2" compact />
+                        <p v-else-if="!profile.orgs.length" class="info">
                             Nenhuma organização disponível.
                         </p>
                     </div>
+                    <template v-if="view === 'packages'">
+                        <Skeleton v-if="!profile" class="card" />
+                        <template v-else-if="packageOrg">
+                            <label class="package-org"
+                                >Organização<select
+                                    :value="packageOrg"
+                                    @change="
+                                        selectOwner(
+                                            ($event.target as HTMLSelectElement)
+                                                .value,
+                                        )
+                                    "
+                                >
+                                    <option
+                                        v-for="org in profile.orgs"
+                                        :key="org"
+                                    >
+                                        {{ org }}
+                                    </option>
+                                </select></label
+                            >
+                            <Packages :org="packageOrg" :version="version" />
+                        </template>
+                        <div v-else class="card panel stack">
+                            Nenhuma organização visível para esta conta.<button
+                                class="btn"
+                                @click="modal('connection')"
+                            >
+                                Como conectar o GitHub
+                            </button>
+                        </div>
+                    </template>
                     <section v-if="view === 'runs'" class="card">
                         <div class="head">
                             <h2>Execuções por repositório</h2>
@@ -695,21 +776,24 @@ onBeforeUnmount(() => {
                                     v-model="query"
                             /></label>
                         </div>
-                        <button
-                            v-for="r in scoped.filter((x) =>
-                                matches(nameOf(x), query),
-                            )"
-                            :key="r.id"
-                            class="row liveRow"
-                            @click="go('repo/' + nameOf(r) + '/runs')"
-                        >
-                            <Avatar
-                                :name="r.owner.login"
-                                :size="24"
-                                square
-                            /><span class="cut grow">{{ nameOf(r) }}</span
-                            ><ChevronRight :size="16" />
-                        </button>
+                        <Skeleton v-if="!profile || profileBusy" /><template
+                            v-else
+                            ><button
+                                v-for="r in scoped.filter((x) =>
+                                    matches(nameOf(x), query),
+                                )"
+                                :key="r.id"
+                                class="row liveRow"
+                                @click="go('repo/' + nameOf(r) + '/runs')"
+                            >
+                                <Avatar
+                                    :name="r.owner.login"
+                                    :size="24"
+                                    square
+                                /><span class="cut grow">{{ nameOf(r) }}</span
+                                ><ChevronRight :size="16" />
+                            </button>
+                        </template>
                     </section>
                 </template>
             </div>
@@ -752,7 +836,7 @@ onBeforeUnmount(() => {
             ><p class="info">
                 Revisões solicitadas, issues atribuídas e PRs com falhas.
             </p>
-            <button
+            <Skeleton v-if="queueBusy" compact /><button
                 v-for="t in alerts"
                 :key="t.repo + t.number"
                 class="menuitem"
@@ -765,7 +849,9 @@ onBeforeUnmount(() => {
                     ></span
                 ><ChevronRight :size="15" />
             </button>
-            <p v-if="!alerts.length">Tudo em dia.</p>
+            <p v-if="!queueBusy && !alerts.length">
+                {{ queueError || 'Tudo em dia.' }}
+            </p>
             <button
                 v-if="unread"
                 class="btn"
@@ -778,19 +864,14 @@ onBeforeUnmount(() => {
             </button></DialogBox
         >
         <DialogBox
-            v-if="dialog === 'connection'"
+            v-if="dialog === 'connection' && profile"
             title="Conta ativa"
             @close="dismiss"
             ><p class="flex">
                 <Avatar :name="profile.login" />@{{ profile.login }} ·
                 github.com
             </p>
-            <p class="info">
-                O git.local usa a conta ativa do GitHub CLI neste computador.
-                Para trocar, execute o comando no Terminal e recarregue a
-                página.
-            </p>
-            <pre>gh auth switch -h github.com</pre>
+            <ConnectionHelp />
             <button
                 class="btn"
                 @click="
@@ -802,7 +883,7 @@ onBeforeUnmount(() => {
             </button></DialogBox
         >
         <DialogBox
-            v-if="dialog === 'settings'"
+            v-if="dialog === 'settings' && profile"
             title="Configurações"
             @close="dismiss"
             ><button
@@ -812,13 +893,13 @@ onBeforeUnmount(() => {
                 {{ profile.activity ? 'Ocultar' : 'Exibir' }} mapa de
                 contribuições</button
             ><button class="btn" @click="modal('connection')">
-                Conta ativa</button
+                Integração com GitHub</button
             ><button class="btn" @click="modal('keys')">
                 Atalhos de teclado
             </button>
             <p class="info">
-                Favoritos e preferências ficam neste computador, separados por
-                conta.
+                Links, favoritos e preferências ficam neste computador,
+                separados por conta.
             </p></DialogBox
         >
         <DialogBox

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Skeleton from './Skeleton.vue';
 import { computed, ref } from 'vue';
 import {
     ArrowRight,
@@ -7,8 +8,17 @@ import {
     SlidersHorizontal,
     Star,
 } from '@lucide/vue';
-import { ago, profile, matches, nameOf, preference, saving } from '../branch';
+import {
+    ago,
+    profile,
+    profileBusy,
+    matches,
+    nameOf,
+    preference,
+    saving,
+} from '../branch';
 import type { Repo } from '../branch';
+import RepoLinks from './RepoLinks.vue';
 import Avatar from './Avatar.vue';
 const props = defineProps<{ items: Repo[]; short?: boolean }>();
 const emit = defineEmits<{ all: [string, string, boolean] }>();
@@ -51,7 +61,9 @@ const rows = computed(() => {
         <div v-if="short" class="head">
             <div class="flex">
                 <h2>Repositórios</h2>
-                <span class="count">{{ items.length }}</span>
+                <span class="count">{{
+                    profileBusy ? '…' : items.length
+                }}</span>
             </div>
             <button class="link" @click="emit('all', q, filter, alphabetical)">
                 Ver todos <ArrowRight :size="15" />
@@ -88,59 +100,71 @@ const rows = computed(() => {
                 {{ alphabetical ? 'Nome A–Z' : 'Recentes' }}
             </button>
         </div>
-        <div v-for="r in rows" :key="r.id" class="row actionable">
-            <a :href="'#repo/' + nameOf(r)" class="rowmain" :title="nameOf(r)"
-                ><Avatar :name="r.owner.login" :size="35" square />
-                <div class="grow">
-                    <div class="itemname">
-                        <span class="cut">{{ r.name }}</span
-                        ><LockKeyhole v-if="r.isPrivate" :size="13" /><small
-                            v-if="r.isArchived"
-                            >Arquivado</small
-                        >
-                    </div>
-                    <div class="meta">
-                        <span class="cut">{{ r.owner.login }}</span
-                        ><i class="sep" />
-                        <template v-if="r.primaryLanguage"
-                            ><span class="lang"
-                                ><i
-                                    class="dot"
-                                    :style="{
-                                        background:
-                                            r.primaryLanguage.color || '#888',
-                                    }"
-                                />{{ r.primaryLanguage.name }}</span
-                            ><i class="sep" /></template
-                        >{{ ago(r.pushedAt || r.updatedAt) }}
-                    </div>
-                </div></a
-            >
-            <button
-                :disabled="saving"
-                class="icon fav"
-                :class="{ on: favorite(r) }"
-                :title="
-                    favorite(r)
-                        ? 'Remover dos favoritos'
-                        : 'Adicionar aos favoritos'
-                "
-                @click="preference('favorite', !favorite(r), r.id)"
-            >
-                <Star :size="17" />
-            </button>
-        </div>
-        <div v-if="!rows.length" class="empty">
-            Nenhum repositório encontrado.<button
-                v-if="q || filter"
-                class="btn"
-                @click="
-                    q = '';
-                    filter = '';
-                "
-            >
-                Limpar filtros
-            </button>
-        </div>
+        <Skeleton
+            v-if="profileBusy || !profile"
+            :rows="5"
+            label="Carregando repositórios"
+        />
+        <template v-else>
+            <div v-for="r in rows" :key="r.id" class="row actionable">
+                <a
+                    :href="'#repo/' + nameOf(r)"
+                    class="rowmain"
+                    :title="nameOf(r)"
+                    ><Avatar :name="r.owner.login" :size="35" square />
+                    <div class="grow">
+                        <div class="itemname">
+                            <span class="cut">{{ r.name }}</span
+                            ><LockKeyhole v-if="r.isPrivate" :size="13" /><small
+                                v-if="r.isArchived"
+                                >Arquivado</small
+                            >
+                        </div>
+                        <div class="meta">
+                            <span class="cut">{{ r.owner.login }}</span
+                            ><i class="sep" />
+                            <template v-if="r.primaryLanguage"
+                                ><span class="lang"
+                                    ><i
+                                        class="dot"
+                                        :style="{
+                                            background:
+                                                r.primaryLanguage.color ||
+                                                '#888',
+                                        }"
+                                    />{{ r.primaryLanguage.name }}</span
+                                ><i class="sep" /></template
+                            >{{ ago(r.pushedAt || r.updatedAt) }}
+                        </div>
+                    </div></a
+                >
+                <RepoLinks :repo="r" compact />
+                <button
+                    :disabled="saving"
+                    class="icon fav"
+                    :class="{ on: favorite(r) }"
+                    :title="
+                        favorite(r)
+                            ? 'Remover dos favoritos'
+                            : 'Adicionar aos favoritos'
+                    "
+                    @click="preference('favorite', !favorite(r), r.id)"
+                >
+                    <Star :size="17" />
+                </button>
+            </div>
+            <div v-if="!rows.length" class="empty">
+                Nenhum repositório encontrado.<button
+                    v-if="q || filter"
+                    class="btn"
+                    @click="
+                        q = '';
+                        filter = '';
+                    "
+                >
+                    Limpar filtros
+                </button>
+            </div>
+        </template>
     </section>
 </template>

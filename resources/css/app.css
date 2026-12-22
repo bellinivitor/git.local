@@ -1609,3 +1609,135 @@ img.avatar {
         min-width: 700px;
     }
 }
+.placeholder {
+    display: block;
+    height: 12px;
+    border-radius: 6px;
+    background: linear-gradient(100deg, #ebecf0 30%, #f7f7f9 50%, #ebecf0 70%);
+    background-size: 260% 100%;
+    animation: loading-row 1.65s linear infinite;
+}
+@keyframes loading-row {
+    from {
+        background-position: 100% 0;
+    }
+    to {
+        background-position: -60% 0;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .placeholder,
+    .spin {
+        animation: none;
+    }
+}
+.sk-avatar,
+.sk-user {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+}
+.sk-detail {
+    margin-top: 9px;
+    width: 34%;
+    height: 9px;
+}
+.skeleton.compact .row {
+    min-height: 40px;
+    padding: 9px 14px;
+    border-top: 0;
+}
+.compact .sk-avatar {
+    width: 20px;
+    height: 20px;
+    border-radius: 5px;
+}
+.sk-branch {
+    width: 42px;
+}
+.sk-map > .placeholder {
+    width: 34%;
+    height: 19px;
+    margin: 4px 0 37px;
+}
+.sk-map .cell {
+    height: auto;
+    border-radius: 3px;
+}
+.connection-help pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.connection-help .link {
+    display: inline;
+    font-size: inherit;
+    text-decoration: underline;
+}
+.startup section {
+    width: 100%;
+    max-width: 540px;
+}
+.repo-links:not(.compact) {
+    margin: 14px 0;
+}
+.repo-links.compact {
+    gap: 4px;
+}
+.repo-links .saved-link {
+    max-width: min(220px, 70vw);
+}
+.repo-links.compact .saved-link {
+    max-width: 110px;
+    font-size: 12px;
+    min-height: 30px;
+    padding: 0 7px;
+}
+.repo-links .icon {
+    gap: 1px;
+}
+.repo-links .icon small {
+    font-size: 10px;
+}
+.link-editor {
+    display: grid;
+    gap: 10px;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+}
+.package-org {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0 0 16px;
+}
+.package-org select,
+.packages select {
+    width: auto;
+    max-width: 100%;
+}
+.packages .meta {
+    flex-wrap: wrap;
+}
+@media (max-width: 1280px) {
+    .columns .repo-links.compact .saved-link {
+        display: none;
+    }
+}
+@media (max-width: 650px) {
+    .repo-links.compact .saved-link {
+        display: none;
+    }
+    .repo-links.compact .icon {
+        width: 32px;
+    }
+    .row.actionable {
+        gap: 5px;
+    }
+    .title {
+        flex-wrap: wrap;
+    }
+    .package-org select {
+        min-width: 0;
+    }
+}

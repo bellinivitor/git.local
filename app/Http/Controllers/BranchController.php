@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\GitHub\Dashboard;
 use App\GitHub\GitHub;
 use App\GitHub\GitHubError;
+use App\GitHub\PanelCache;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -12,6 +13,8 @@ use Illuminate\Validation\Rule;
 
 final class BranchController
 {
+    public function __construct(private readonly PanelCache $cache) {}
+
     public function __invoke(Request $request, string $operation, GitHub $gh, Dashboard $dashboard): JsonResponse
     {
         $writing = ! $request->isMethodSafe();
@@ -20,10 +23,13 @@ final class BranchController
             return response()->json(['stamp' => $gh->stamp]);
         }
         $gh->verify($stamp);
+        $fresh = $request->boolean('fresh');
         $data = match ($operation) {
-            'dashboard' => $dashboard->profile($gh),
+            'dashboard' => $dashboard->profile($gh, $fresh),
             'session' => ['active' => true],
-            'queue' => $dashboard->queue($gh),
+            'queue' => $dashboard->queue($gh, $fresh),
+            'packages' => $this->packages($request, $gh, $fresh),
+            'links' => $this->links($request, $gh),
             'preference' => $this->preference($request, $gh),
             default => $this->repository($request, $gh, $operation, $writing),
         };
@@ -32,6 +38,56 @@ final class BranchController
         }
 
         return response()->json($data);
+    }
+
+    /** @return array<mixed> */
+    private function packages(Request $request, GitHub $gh, bool $fresh): array
+    {
+        $data = $request->validate([
+            'org' => ['required', 'string', 'max:100', 'regex:/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/D'],
+            'type' => ['required', Rule::in(['container', 'npm', 'maven', 'rubygems', 'nuget', 'docker'])],
+            'page' => ['required', 'integer', 'between:1,10000'],
+        ]);
+        $section = 'packages:'.hash('sha256', implode(':', $data));
+
+        return $this->cache->read($gh, $section, 300, $fresh, function () use ($data, $gh) {
+            $packages = $gh->call('orgs/'.$data['org'].'/packages', 'GET', [
+                'package_type' => $data['type'], 'page' => $data['page'], 'per_page' => 50,
+            ]);
+
+            return array_map(fn ($item) => [
+                'id' => $item['id'], 'name' => $item['name'], 'visibility' => $item['visibility'],
+                'updated' => $item['updated_at'], 'url' => $item['html_url'],
+                'repo' => $item['repository']['full_name'] ?? null,
+            ], $packages);
+        });
+    }
+
+    /** @return array<string,bool> */
+    private function links(Request $request, GitHub $gh): array
+    {
+        $data = $request->validate([
+            'repo' => ['required', 'string', 'max:128'],
+            'links' => ['present', 'array', 'list', 'max:12'],
+            'links.*' => ['array:label,url'],
+            'links.*.label' => ['required', 'string', 'max:60'],
+            'links.*.url' => ['required', 'string', 'max:2048', 'url:http,https', 'distinct:strict',
+                function (string $attribute, mixed $url, \Closure $fail) {
+                    if (! is_string($url) || parse_url($url, PHP_URL_USER) !== null || str_contains($url, chr(92))) {
+                        $fail('Use um endereço HTTP ou HTTPS sem credenciais.');
+                    }
+                }],
+        ], ['links.*.url.url' => 'Informe uma URL completa com http:// ou https://.',
+            'links.*.url.distinct' => 'Cada endereço deve aparecer apenas uma vez.']);
+        $key = ['github_id' => $gh->viewer()['id'], 'repository_id' => $data['repo']];
+        $gh->verify($gh->stamp, true);
+        if ($data['links'] === []) {
+            DB::table('repository_links')->where($key)->delete();
+        } else {
+            DB::table('repository_links')->upsert([$key + ['links' => json_encode($data['links'], JSON_THROW_ON_ERROR)]], array_keys($key), ['links']);
+        }
+
+        return ['ok' => true];
     }
 
     /** @return array<string, bool> */
@@ -165,6 +221,8 @@ final class BranchController
         if ($op === 'merge' && ! ($result['merged'] ?? false)) {
             throw new GitHubError('O GitHub não confirmou o merge.', 422);
         }
+
+        $this->cache->invalidate($gh);
 
         return ['ok' => true, 'number' => $result['number'] ?? null];
     }

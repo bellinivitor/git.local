@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Skeleton from './Skeleton.vue';
 import { computed, ref, watch } from 'vue';
 import {
     ArrowLeft,
@@ -29,6 +30,7 @@ import {
     saving,
 } from '../branch';
 import type { Task, Action } from '../branch';
+import RepoLinks from './RepoLinks.vue';
 import Avatar from './Avatar.vue';
 import TaskList from './TaskList.vue';
 import Status from './Status.vue';
@@ -74,6 +76,8 @@ const branches = ref<string[]>([]),
     files = ref<Content[]>([]),
     text = ref<string | null>(),
     readme = ref(''),
+    loadingReadme = ref(false),
+    loadingBranches = ref(false),
     historyList = ref<Commit[]>([]),
     tasks = ref<Task[]>([]),
     runs = ref<Action[]>([]),
@@ -106,7 +110,8 @@ async function copy() {
     }
 }
 async function getBranches() {
-    if (!hasBranches.value) return;
+    if (!hasBranches.value || loadingBranches.value) return;
+    loadingBranches.value = true;
     const repo = props.name;
     try {
         const data = await request<{ name: string }[]>('branches', {
@@ -124,6 +129,8 @@ async function getBranches() {
         branchPage.value++;
     } catch (e) {
         notify(message(e));
+    } finally {
+        loadingBranches.value = false;
     }
 }
 let loadId = 0;
@@ -140,6 +147,7 @@ async function load(append = false) {
         runs.value = [];
         text.value = undefined;
         readme.value = '';
+        loadingReadme.value = false;
     }
     const params = { repo: props.name, page: page.value };
     try {
@@ -159,7 +167,8 @@ async function load(append = false) {
                 const md = data.files.find((f) =>
                     /^readme(\.md)?$/i.test(f.name),
                 );
-                if (md)
+                if (md) {
+                    loadingReadme.value = true;
                     void request<{ text?: string }>('contents', {
                         ...params,
                         path: md.path,
@@ -168,7 +177,11 @@ async function load(append = false) {
                         .then((r) => {
                             if (id === loadId) readme.value = r.text || '';
                         })
-                        .catch(() => {});
+                        .catch(() => {})
+                        .finally(() => {
+                            if (id === loadId) loadingReadme.value = false;
+                        });
+                }
             } else text.value = data.text;
             return;
         }
@@ -258,6 +271,7 @@ watch([tab, branch, path, commits, state, () => props.version], () => load(), {
         /></a>
     </div>
     <p v-if="repo?.description" class="info section">{{ repo.description }}</p>
+    <RepoLinks v-if="repo" :repo="repo" />
     <div class="tabs repoTabs">
         <button
             v-for="[id, icon, label] in tabs"
@@ -285,12 +299,16 @@ watch([tab, branch, path, commits, state, () => props.version], () => load(), {
                         {{ b }}
                     </option></select
                 ><button
-                    v-if="hasBranches && branches.length"
+                    v-if="hasBranches && branches.length && !loadingBranches"
                     class="link"
                     @click="getBranches"
                 >
-                    Mais branches
-                </button>
+                    Mais branches</button
+                ><i
+                    v-if="loadingBranches"
+                    class="placeholder sk-branch"
+                    aria-label="Carregando branches"
+                />
             </div>
             <button class="btn" @click="commits = !commits">
                 <GitCommitHorizontal :size="17" />{{
@@ -312,6 +330,7 @@ watch([tab, branch, path, commits, state, () => props.version], () => load(), {
                 }}</span
                 ><small>{{ ago(c.commit.author.date) }}</small></a
             >
+            <Skeleton v-if="busy" compact :rows="5" />
         </section>
         <template v-else>
             <button
@@ -321,7 +340,14 @@ watch([tab, branch, path, commits, state, () => props.version], () => load(), {
             >
                 <ArrowLeft :size="16" /> {{ path }}
             </button>
-            <pre v-if="text !== undefined">{{
+            <Skeleton
+                v-if="busy"
+                class="card"
+                compact
+                :rows="6"
+                label="Carregando arquivos"
+            />
+            <pre v-else-if="text !== undefined">{{
                 text ?? 'Sem prévia para este arquivo. Abra no GitHub.'
             }}</pre>
             <section v-else-if="files.length" class="card tree">
@@ -344,9 +370,10 @@ watch([tab, branch, path, commits, state, () => props.version], () => load(), {
                     >
                 </button>
             </section>
-            <section v-if="readme" class="card panel stack">
+            <section v-if="readme || loadingReadme" class="card panel stack">
                 <h3 class="flex"><BookOpen :size="17" />README</h3>
-                <pre class="prose">{{ readme }}</pre>
+                <Skeleton compact v-if="loadingReadme" />
+                <pre v-else class="prose">{{ readme }}</pre>
             </section>
         </template>
     </div>
@@ -372,6 +399,7 @@ watch([tab, branch, path, commits, state, () => props.version], () => load(), {
                 </div>
                 <Status :state="r.conclusion || r.status" label />
             </button>
+            <Skeleton v-if="busy" label="Carregando execuções" />
             <div v-if="!busy && !runs.length && !error" class="empty">
                 Nenhuma execução encontrada.
             </div>
@@ -420,7 +448,8 @@ watch([tab, branch, path, commits, state, () => props.version], () => load(), {
             </button>
         </div>
         <TaskList
-            v-if="tasks.length || (!busy && !error)"
+            v-if="tasks.length || !error"
+            :loading="busy"
             :key="tab + state"
             :items="tasks"
             :issue="tab === 'issues'"
@@ -428,11 +457,10 @@ watch([tab, branch, path, commits, state, () => props.version], () => load(), {
             @open="emit('open', $event)"
         />
     </template>
-    <div v-if="busy" class="empty">Carregando…</div>
-    <div v-else-if="error" class="empty">
+    <div v-if="error" class="empty">
         {{ error }}<button class="btn" @click="load()">Tentar novamente</button>
     </div>
-    <button v-else-if="more" class="btn section" @click="load(true)">
+    <button v-else-if="more && !busy" class="btn section" @click="load(true)">
         Carregar mais
     </button>
 </template>

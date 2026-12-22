@@ -1,6 +1,8 @@
 import { computed, ref } from 'vue';
 
+export type RepoLink = { label: string; url: string };
 export type Repo = {
+    links: RepoLink[];
     id: string;
     name: string;
     owner: { login: string };
@@ -72,6 +74,7 @@ export const profile = ref<Profile>(),
     queueError = ref(''),
     limited = ref(false),
     busy = ref(false),
+    profileBusy = ref(false),
     queueBusy = ref(false),
     failure = ref(''),
     toast = ref(''),
@@ -127,6 +130,10 @@ function forget(msg: string) {
     epoch++;
     profile.value = undefined;
     tasks.value = [];
+    queueError.value = '';
+    limited.value = false;
+    profileBusy.value = false;
+    queueVersion++;
     toast.value = '';
     busy.value = false;
     queueBusy.value = false;
@@ -135,20 +142,25 @@ function forget(msg: string) {
 }
 export async function request<T>(
     endpoint: string,
-    params: Record<string, string | number | boolean> = {},
+    params: Record<string, string | number | boolean | RepoLink[]> = {},
     write = false,
     initialStamp?: string,
 ): Promise<T> {
     const current = epoch;
     const stamp = initialStamp || profile.value?.stamp;
     if (endpoint !== 'connect' && !stamp) throw Error('Sessão indisponível');
-    const qs = new URLSearchParams(
-        Object.entries(params).map(([k, v]) => [k, String(v)]),
-    );
+    const qs = write
+        ? undefined
+        : new URLSearchParams(
+              Object.entries(params).map(([k, v]) => [
+                  k,
+                  Array.isArray(v) ? JSON.stringify(v) : String(v),
+              ]),
+          );
     let response: Response;
     try {
         response = await fetch(
-            '/api/' + endpoint + (!write && qs.size ? '?' + qs : ''),
+            '/api/' + endpoint + (qs?.size ? '?' + qs : ''),
             {
                 method: write ? 'POST' : 'GET',
                 mode: 'same-origin',
@@ -183,12 +195,20 @@ export async function request<T>(
     }
     return data;
 }
-export async function readQueue(initialStamp?: string) {
+let queueVersion = 0;
+export async function readQueue(initialStamp?: string, fresh = true) {
+    const id = ++queueVersion;
     const current = epoch;
     queueBusy.value = true;
     queueError.value = '';
     try {
-        const data = await request<Queue>('queue', {}, false, initialStamp);
+        const data = await request<Queue>(
+            'queue',
+            { fresh },
+            false,
+            initialStamp,
+        );
+        if (id !== queueVersion) return;
         const map = new Map<string, Task>();
         limited.value = false;
         for (const key of ['review', 'mine', 'assigned', 'created'] as const) {
@@ -218,13 +238,16 @@ export async function readQueue(initialStamp?: string) {
             (a, b) => Date.parse(b.updated) - Date.parse(a.updated),
         );
     } catch (e) {
-        if (epoch === current) queueError.value = message(e);
+        if (epoch === current && id === queueVersion)
+            queueError.value = message(e);
     } finally {
-        if (current === epoch) queueBusy.value = false;
+        if (current === epoch && id === queueVersion) queueBusy.value = false;
     }
 }
-export async function refresh() {
-    if (busy.value) return;
+let refreshVersion = 0;
+export async function refresh(fresh = false) {
+    const version = ++refreshVersion;
+    profileBusy.value = true;
     const current = epoch;
     failure.value = '';
     busy.value = true;
@@ -232,18 +255,31 @@ export async function refresh() {
         const stamp =
             profile.value?.stamp ||
             (await request<{ stamp: string }>('connect')).stamp;
-        const queue = readQueue(stamp);
-        const data = await request<Profile>('dashboard', {}, false, stamp);
+        const queue = readQueue(stamp, fresh);
+        const data = await request<Profile>(
+            'dashboard',
+            { fresh },
+            false,
+            stamp,
+        );
+        if (version !== refreshVersion || epoch !== current) return;
         if (profile.value && profile.value.stamp !== data.stamp) {
             forget('A sessão do gh mudou. Conecte a conta ativa.');
             return;
         }
         profile.value = data;
+        profileBusy.value = false;
         await queue;
     } catch (e) {
-        if (epoch === current) forget(message(e));
+        if (epoch === current && version === refreshVersion) {
+            if (profile.value) notify(message(e));
+            else forget(message(e));
+        }
     } finally {
-        if (current === epoch) busy.value = false;
+        if (current === epoch && version === refreshVersion) {
+            busy.value = false;
+            profileBusy.value = false;
+        }
     }
 }
 let checking = false;

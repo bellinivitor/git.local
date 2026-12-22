@@ -10,7 +10,7 @@ _Exemplo com dados fictícios. A conta tem seis repositórios e três pull reque
 
 ## Como o painel exibe os dados
 
-Ao abrir a página, o servidor local consulta a credencial ativa do `gh` para `github.com`. Ele usa a API GraphQL do GitHub para buscar em paralelo o perfil e a fila de pendências. A interface organiza os resultados no navegador. Ao abrir um repositório, um PR ou uma issue, o servidor busca os detalhes pela API REST.
+Ao abrir a página, o servidor local consulta a credencial ativa do `gh` para `github.com`. Ele verifica o cache local e, quando necessário, consulta o perfil e a fila de pendências em paralelo pela API GraphQL do GitHub. O menu e os filtros aparecem desde o início. Enquanto chegam as respostas, só as áreas que aguardam dados exibem espaços reservados (skeletons). A interface organiza os resultados no navegador. Ao abrir um repositório, um PR ou uma issue, o servidor busca os detalhes pela API REST.
 
 | Seção             | O que aparece                                                                                                                                                                                                                  |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -19,6 +19,7 @@ Ao abrir a página, o servidor local consulta a credencial ativa do `gh` para `g
 | **Pull requests** | PRs abertos que pedem sua revisão ou que você criou. A aba **Para revisar** abre primeiro na visão geral. O ícone ao lado de cada PR indica o resultado agregado das verificações do último commit, quando disponível.         |
 | **Issues**        | Issues abertas atribuídas a você ou criadas por você, em ordem de atualização.                                                                                                                                                 |
 | **Actions**       | Escolha um repositório para ver as execuções dos workflows. Os logs abrem no GitHub.                                                                                                                                           |
+| **Packages**      | Selecione uma organização e um registro. Cada pacote mostra a visibilidade, a última atualização e o repositório associado, quando disponível. Clique no nome para abrir o pacote no GitHub.                                   |
 | **Sino**          | Revisões solicitadas, issues atribuídas e PRs com verificações em falha. Marcar como lidas afeta apenas o painel local.                                                                                                        |
 
 ### Como ler os contadores
@@ -30,13 +31,30 @@ Na imagem, **Para mim** tem duas issues e **Criadas por mim** também tem duas. 
 - **Todas as contas** reúne os proprietários dos projetos acessíveis pelo login atual. Selecionar uma organização filtra as listas e oculta o calendário pessoal. O login continua o mesmo.
 - A busca rápida (`⌘ K` ou `Ctrl K`) percorre os dados já carregados e os comandos do painel. Pressione `?` para ver os outros atalhos.
 
+### Links personalizados
+
+Na lista de repositórios, clique no ícone de corrente ao lado da estrela. Você também pode abrir o projeto e escolher **Adicionar link**. Dê um nome ao atalho, como **Campanha**, cole a URL completa e clique em **Salvar links**. Na página do projeto, use **Editar links** para alterar a lista ou remover um atalho.
+
+Cada repositório aceita até 12 links HTTP ou HTTPS. O primeiro aparece na lista quando há espaço. Todos ficam disponíveis na página do repositório. O PostgreSQL guarda esses links por ID da conta e do projeto, junto com os favoritos e as preferências locais. Os links permanecem neste computador e não são enviados ao GitHub. Evite URLs que contenham segredos.
+
 ### Atualização e armazenamento
 
-Use **Atualizar GitHub** para buscar mudanças feitas fora do painel. Após uma ação confirmada pelo GitHub, o git.local atualiza a visão geral e a fila. A verificação a cada 20 segundos com a aba visível, ou ao voltar a ela, confere apenas se a sessão do `gh` continua ativa.
+O Laravel guarda os resultados criptografados por sessão do GitHub CLI no armazenamento configurado em `CACHE_STORE` (por padrão, o banco local). A próxima abertura pode reutilizar cada resultado durante o intervalo abaixo.
 
-O PostgreSQL guarda os favoritos, a preferência de exibição do calendário e o horário da última leitura dos alertas por ID de usuário do GitHub. Favoritar um projeto aqui não adiciona uma estrela no GitHub. O painel consulta arquivos, PRs e comentários sob demanda, sem replicá-los no banco. A prévia de arquivos aceita texto UTF-8 com menos de 500 KB.
+| Dados                                                    | Validade                                  |
+| -------------------------------------------------------- | ----------------------------------------- |
+| Perfil, organizações, repositórios e calendário          | 5 minutos                                 |
+| Fila pessoal de PRs e issues                             | 1 minuto                                  |
+| Packages por organização, registro e página              | 5 minutos                                 |
+| Arquivos, comentários, checks e detalhes de PRs e issues | Consulta sob demanda, sem cache do painel |
+
+Use **Atualizar GitHub** para ignorar o cache do painel e atualizar a seção aberta. Após uma alteração confirmada no GitHub, o git.local invalida os dados do perfil e da fila. A verificação a cada 20 segundos com a aba visível, ou ao voltar a ela, confere a sessão do `gh`. As preferências e os links são lidos separadamente, mesmo quando o perfil vem do cache.
+
+A prévia de arquivos aceita texto UTF-8 com menos de 500 KB. A exibição do calendário e o horário da última leitura dos alertas são preferências locais. Favoritar um projeto aqui não adiciona uma estrela no GitHub.
 
 ## Como rodar
+
+Se já tiver uma instalação, execute `php artisan migrate` para criar a tabela de links e `npm run build` para atualizar a interface.
 
 Você precisa de PHP 8.4.1 ou superior com `pdo_pgsql`, Composer, Node.js 22 (a partir de 22.18) ou 24 (a partir de 24.11) com npm, PostgreSQL e GitHub CLI. Execute o PHP e o `gh` com o mesmo usuário do sistema.
 
@@ -49,7 +67,18 @@ cp .env.example .env
 gh auth status --hostname github.com --active
 ```
 
-Se ainda não estiver conectado, execute `gh auth login --hostname github.com`. Para acessar projetos privados, confira as permissões da conta e o SSO da organização.
+Se ainda não estiver conectado, [instale o GitHub CLI](https://cli.github.com/) e execute [`gh auth login -h github.com --web`](https://cli.github.com/manual/gh_auth_login). Conclua a autorização no navegador. Confira o login ativo com `gh auth status -h github.com --active`. O painel usa essa identidade mesmo que outra conta esteja aberta no navegador.
+
+#### Organizações e GitHub Packages
+
+1. No painel, abra **Configurações → Integração com GitHub** para rever as instruções. Se sua organização usa SSO, entre nela pelo navegador e confira se o GitHub CLI está autorizado.
+2. Para consultar pacotes, verifique o escopo [`read:packages`](https://docs.github.com/en/rest/packages/packages#list-packages-for-an-organization). Se necessário, [atualize as permissões do CLI](https://cli.github.com/manual/gh_auth_refresh) e autorize o acesso no navegador.
+
+    ```sh
+    gh auth refresh -h github.com -s read:org,read:packages
+    ```
+
+3. Recarregue a página, abra **Packages** e escolha a organização e o registro (Container, npm, Maven/Gradle, NuGet, RubyGems ou Docker legado). A busca filtra as páginas já carregadas. Uma lista vazia em Container não diz nada sobre os outros registros. O painel consulta apenas pacotes visíveis para a conta.
 
 ### 2. Configure o PostgreSQL
 

@@ -162,3 +162,82 @@ it('ignores inherited CI tokens and selects the active account on github.com', f
         unlink($fake);
     }
 });
+
+it('isolates queue cache entries, expires them, and honors manual refresh', function () {
+    $items = Http::sequence();
+    foreach (['first', 'fresh', 'expired', 'other'] as $title) {
+        $items->push(['data' => ['title' => $title]]);
+    }
+    Http::fake(['api.github.com/graphql' => $items]);
+    $read = fn ($suffix = '') => $this->getJson('/api/queue'.$suffix, $this->headersForSession)->assertOk();
+    $read()->assertJsonPath('title', 'first');
+    $read()->assertJsonPath('title', 'first');
+    $read('?fresh=true')->assertJsonPath('title', 'fresh');
+    $read()->assertJsonPath('title', 'fresh');
+    $this->travel(61)->seconds();
+    $read()->assertJsonPath('title', 'expired');
+    $this->cli->value = 'other';
+    $this->headersForSession['X-Branch-Session'] = hash_hmac('sha256', 'other', config('app.key'));
+    $read()->assertJsonPath('title', 'other');
+    Http::assertSentCount(4);
+});
+
+it('rechecks the gh identity before returning cached data', function () {
+    Http::fake(['api.github.com/graphql' => Http::response(['data' => ['first-account']])]);
+    $this->getJson('/api/queue', $this->headersForSession)->assertOk();
+    $this->cli->changeAt = $this->cli->calls + 2;
+    $this->getJson('/api/queue', $this->headersForSession)->assertConflict()->assertDontSee('first-account');
+    Http::assertSentCount(1);
+});
+
+it('refreshes the queue after a write and never caches errors', function () {
+    Http::fake([
+        'api.github.com/graphql' => Http::sequence()->push([], 403)->push(['data' => ['before']])->push(['data' => ['after']]),
+        'api.github.com/user' => Http::response(['login' => 'dev']),
+        'api.github.com/repos/org/sample/issues/2/comments' => Http::response([]),
+    ]);
+    $this->getJson('/api/queue', $this->headersForSession)->assertUnprocessable();
+    $this->getJson('/api/queue', $this->headersForSession)->assertExactJson(['before']);
+    $this->postJson('/api/comment', ['repo' => 'org/sample', 'number' => 2, 'actor' => 'dev', 'body' => 'Hello'], $this->headersForSession)->assertOk();
+    $this->getJson('/api/queue', $this->headersForSession)->assertExactJson(['after']);
+});
+
+it('reads local links separately from the cached profile and scopes them by account', function () {
+    $page = fn ($id) => ['data' => ['viewer' => ['databaseId' => $id, 'name' => null, 'login' => 'test', 'organizations' => ['nodes' => [], 'pageInfo' => ['hasNextPage' => false]], 'contributionsCollection' => ['contributionCalendar' => ['weeks' => []]], 'repositories' => ['nodes' => [['id' => 'repo1']], 'pageInfo' => ['hasNextPage' => false, 'endCursor' => null]]]]];
+    Http::fake(['api.github.com/graphql' => Http::sequence()->push($page(7))->push($page(8)),
+        'api.github.com/user' => Http::response(['id' => 7])]);
+    $list = fn () => $this->getJson('/api/dashboard', $this->headersForSession)->assertOk();
+    $save = fn ($links) => $this->postJson('/api/links', ['repo' => 'repo1', 'links' => $links], $this->headersForSession)->assertOk();
+    $list()->assertJsonPath('repos.0.links', []);
+    $links = [['label' => 'Campanha', 'url' => 'https://example.org/a?x=3'], ['label' => 'Local', 'url' => 'http://localhost:8888']];
+    $save($links);
+    $list()->assertJsonPath('repos.0.links', $links);
+    $save([$links[0]]);
+    $list()->assertJsonCount(1, 'repos.0.links');
+    $this->cli->value = 'other';
+    $this->headersForSession['X-Branch-Session'] = hash_hmac('sha256', 'other', config('app.key'));
+    $list()->assertJsonPath('repos.0.links', []);
+    $this->cli->value = 'fake-active-session';
+    $this->headersForSession['X-Branch-Session'] = hash_hmac('sha256', $this->cli->value, config('app.key'));
+    $save([]);
+    $this->assertDatabaseCount('repository_links', 0);
+    Http::assertSentCount(5);
+});
+
+it('rejects invalid or credential-bearing link URLs before accessing GitHub', function ($url) {
+    $this->postJson('/api/links', ['repo' => 'repo1', 'links' => [['label' => 'Test', 'url' => $url]]], $this->headersForSession)->assertUnprocessable();
+    Http::assertNothingSent();
+})->with(['javascript:alert(1)', 'data:text/plain,hello', 'https://secret@example.org', '//example.org', 'file:///tmp/file']);
+
+it('validates organization and registry and caches packages by page and type', function () {
+    Http::fake(['api.github.com/orgs/sample/packages*' => Http::response([['id' => 17, 'name' => 'app', 'updated_at' => '2026-12-20', 'html_url' => 'https://github.com/orgs/sample/packages', 'visibility' => 'private', 'repository' => ['full_name' => 'sample/app']]])]);
+    $list = fn ($org, $type, $page) => $this->getJson("/api/packages?org=$org&type=$type&page=$page", $this->headersForSession);
+    $list('../sample', 'npm', 1)->assertUnprocessable();
+    $list('sample', 'unknown', 1)->assertUnprocessable();
+    $list('sample', 'container', 1)->assertOk()->assertJsonPath('0.repo', 'sample/app');
+    $list('sample', 'container', 1)->assertOk();
+    $list('sample', 'npm', 1)->assertOk();
+    $list('sample', 'npm', 2)->assertOk();
+    Http::assertSentCount(3);
+    Http::assertSent(fn (Request $r) => $r->method() === 'GET' && $r['package_type'] === 'npm' && $r['page'] == 2);
+});

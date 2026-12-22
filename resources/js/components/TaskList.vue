@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Skeleton from './Skeleton.vue';
 import { computed, ref } from 'vue';
 import {
     GitPullRequest,
@@ -11,6 +12,7 @@ import {
     ago,
     matches,
     queueBusy,
+    profile,
     queueError,
     limited,
     readQueue,
@@ -23,8 +25,12 @@ const props = defineProps<{
     short?: boolean;
     issue?: boolean;
     repository?: boolean;
+    loading?: boolean;
 }>();
 defineEmits<{ open: [Task] }>();
+const pending = computed(() =>
+    props.repository ? props.loading : queueBusy.value || !profile.value,
+);
 const selected = ref(props.short && !props.issue ? 'review' : 'all'),
     q = ref('');
 const lists = computed(() => {
@@ -67,7 +73,7 @@ const rows = computed(() => {
         <div v-if="short" class="head">
             <div class="flex">
                 <h2>{{ issue ? 'Issues' : 'Pull requests' }}</h2>
-                <span class="count">{{ queueBusy ? '…' : items.length }}</span>
+                <span class="count">{{ pending ? '…' : items.length }}</span>
             </div>
             <a class="link" :href="issue ? '#issues' : '#prs'"
                 >Ver {{ issue ? 'todas' : 'todos' }} <ArrowRight :size="15"
@@ -90,19 +96,18 @@ const rows = computed(() => {
                 @click="selected = l.id"
             >
                 {{ l.label }}
-                <span class="count">{{ queueBusy ? '…' : l.rows.length }}</span>
+                <span class="count">{{ pending ? '…' : l.rows.length }}</span>
             </button>
         </div>
         <div v-if="!repository && queueError" class="empty">
             {{ queueError
             }}<button class="btn" @click="readQueue()">Tentar novamente</button>
         </div>
-        <div
-            v-else-if="!repository && queueBusy && !items.length"
-            class="empty"
-        >
-            Carregando pendências…
-        </div>
+        <Skeleton
+            v-else-if="pending && (!repository || !items.length)"
+            :rows="short ? 2 : 5"
+            label="Carregando pendências"
+        />
         <template v-else>
             <div
                 v-for="t in rows"
@@ -147,7 +152,8 @@ const rows = computed(() => {
                     :size="28"
                 />
             </div>
-            <div v-if="!rows.length" class="empty">
+            <Skeleton v-if="pending" :rows="2" />
+            <div v-else-if="!rows.length" class="empty">
                 {{
                     selected === 'review'
                         ? 'Nenhuma revisão pendente.'

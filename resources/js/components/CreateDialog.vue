@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Skeleton from './Skeleton.vue';
 import { ref, computed, watch } from 'vue';
 import { profile, byName, repos, nameOf, request, message } from '../branch';
 import type { Task } from '../branch';
@@ -27,6 +28,7 @@ const title = ref(''),
     base = ref(''),
     branches = ref<string[]>([]),
     locked = ref(false),
+    loadingBranches = ref(false),
     warning = ref('');
 const repo = props.kind === 'repo',
     pr = props.kind === 'pr';
@@ -70,6 +72,7 @@ watch(
         base.value = byName(name)?.defaultBranchRef?.name || '';
         branches.value = [];
         warning.value = '';
+        loadingBranches.value = true;
         try {
             const names = await request<{ name: string }[]>('branches', {
                 repo: name,
@@ -77,7 +80,9 @@ watch(
             if (name === repository.value)
                 branches.value = names.map((b) => b.name);
         } catch (e) {
-            warning.value = message(e);
+            if (name === repository.value) warning.value = message(e);
+        } finally {
+            if (name === repository.value) loadingBranches.value = false;
         }
     },
     { immediate: true },
@@ -120,15 +125,24 @@ watch(
                 </select></label
             >
             <template v-if="pr">
-                <datalist id="branches">
-                    <option v-for="b in branches" :key="b" :value="b" />
-                </datalist>
-                <label
-                    >Branch de origem<input
-                        v-model="head"
-                        list="branches"
-                        placeholder="feat/minha-alteracao" /></label
-                ><label>Destino<input v-model="base" list="branches" /></label>
+                <Skeleton
+                    v-if="loadingBranches"
+                    :rows="2"
+                    compact
+                    label="Carregando branches"
+                /><template v-else>
+                    <datalist id="branches">
+                        <option v-for="b in branches" :key="b" :value="b" />
+                    </datalist>
+                    <label
+                        >Branch de origem<input
+                            v-model="head"
+                            list="branches"
+                            placeholder="feat/minha-alteracao" /></label
+                    ><label
+                        >Destino<input v-model="base" list="branches"
+                    /></label>
+                </template>
                 <p v-if="warning" class="info">{{ warning }}</p></template
             >
             <label
